@@ -57,13 +57,15 @@ export default function EditProfileForm({
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
-        이름
+        이름 (수정 불가)
         <input
-          name="name"
-          defaultValue={profile.name}
-          required
-          className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand"
+          value={profile.name}
+          disabled
+          className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-500"
         />
+        <span className="text-xs font-normal text-zinc-400">
+          이름을 바꿔야 하면 학원에 문의해주세요.
+        </span>
       </label>
       <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
         본인 전화번호

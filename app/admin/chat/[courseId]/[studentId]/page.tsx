@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import { Eye, MessagesSquare, Users } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin } from "@/lib/supabase/server";
-import { findOrCreateChatRoom } from "@/lib/chatRooms";
 import ChatRoom, { type ChatMessageView } from "@/components/chat/ChatRoom";
 import ChatRoomNav from "@/components/chat/ChatRoomNav";
 
@@ -51,14 +50,26 @@ export default async function Page({
     notFound();
   }
 
-  const roomId = await findOrCreateChatRoom(courseId, studentId);
+  // 모니터링은 열람만 한다 - 방이 없으면 만들지 않고(대화가 시작된 적 없는
+  // 학생), "대화 없음"으로 보여준다.
+  const { data: room } = await supabase
+    .from("chat_rooms")
+    .select("id")
+    .eq("course_id", courseId)
+    .eq("student_profile_id", studentId)
+    .maybeSingle();
+  const roomId = room?.id ?? null;
 
-  const { data: messageRows } = await supabase
-    .from("chat_messages")
-    .select("id, profile_id, content, created_at, file_url, file_name, file_type")
-    .eq("room_id", roomId)
-    .order("created_at", { ascending: true })
-    .returns<MessageRow[]>();
+  const { data: messageRows } = roomId
+    ? await supabase
+        .from("chat_messages")
+        .select(
+          "id, profile_id, content, created_at, file_url, file_name, file_type",
+        )
+        .eq("room_id", roomId)
+        .order("created_at", { ascending: true })
+        .returns<MessageRow[]>()
+    : { data: [] as MessageRow[] };
 
   const participantNames: Record<string, string> = {
     [studentId]: enrollment.profiles?.name ?? "학생",
@@ -96,13 +107,19 @@ export default async function Page({
       </div>
 
       <div className="mt-6 flex max-w-2xl flex-col gap-3">
-        <ChatRoom
-          roomId={roomId}
-          viewerId={adminUser!.id}
-          initialMessages={initialMessages}
-          participantNames={participantNames}
-          readOnly
-        />
+        {roomId ? (
+          <ChatRoom
+            roomId={roomId}
+            viewerId={adminUser!.id}
+            initialMessages={initialMessages}
+            participantNames={participantNames}
+            readOnly
+          />
+        ) : (
+          <p className="rounded-lg border border-zinc-200 bg-white px-4 py-6 text-center text-sm text-zinc-400">
+            아직 시작된 대화가 없습니다.
+          </p>
+        )}
 
         <ChatRoomNav
           left={{

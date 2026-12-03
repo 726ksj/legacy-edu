@@ -24,12 +24,13 @@ export async function updateProfile(
     return { error: "로그인이 필요합니다." };
   }
 
-  const name = String(formData.get("name") ?? "").trim();
+  // 이름은 출석/성적/채팅 기록의 기준이라 본인이 바꿀 수 없다(관리자만 수정).
+  // 클라이언트가 name을 보내더라도 무시한다.
   const phone = String(formData.get("phone") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
 
-  if (!name || !phone) {
-    return { error: "이름과 전화번호는 비워둘 수 없습니다." };
+  if (!phone) {
+    return { error: "전화번호는 비워둘 수 없습니다." };
   }
   if (email && !isValidEmail(email)) {
     return { error: "이메일 형식이 올바르지 않습니다." };
@@ -48,7 +49,7 @@ export async function updateProfile(
   // 계정일 때만 이 필드들을 같이 갱신한다.
   const isStaff = existingProfile?.role !== "student";
 
-  const update: Record<string, unknown> = { name, phone, email: email || null };
+  const update: Record<string, unknown> = { phone, email: email || null };
 
   if (!isStaff) {
     const guardianPhone = String(formData.get("guardianPhone") ?? "").trim();

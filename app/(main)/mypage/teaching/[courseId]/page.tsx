@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireCourseManager } from "@/lib/teachers";
+import { isAdmin } from "@/lib/supabase/server";
 import {
   weeksOf,
   courseEndLabel,
@@ -25,11 +26,16 @@ export default async function Page({
 
   // 관리자 또는 이 강좌에 배정된 강사만 들어올 수 있다. Server Action이
   // 아니라 페이지 자체 접근이라, 여기서도 별도로 확인해야 한다.
+  let viewer;
   try {
-    await requireCourseManager(courseId);
+    viewer = await requireCourseManager(courseId);
   } catch {
     notFound();
   }
+  // 관리자는 배정된 강좌가 없어서 "내 강좌 목록"이 의미 없으니, 강좌 관리
+  // 목록(/admin/courses)으로 돌아가게 한다.
+  const backHref = isAdmin(viewer) ? "/admin/courses" : "/mypage/teaching";
+  const backLabel = isAdmin(viewer) ? "← 강좌 관리 (관리자)" : "← 내 강좌 관리";
 
   const supabase = createAdminClient();
 
@@ -146,10 +152,10 @@ export default async function Page({
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-12">
       <div>
         <Link
-          href="/mypage/teaching"
+          href={backHref}
           className="text-sm font-semibold text-zinc-500 hover:text-brand-dark"
         >
-          ← 내 강좌 관리
+          {backLabel}
         </Link>
         <div className="mt-3 flex flex-col gap-1">
           <h1 className="text-2xl font-bold text-zinc-900 sm:text-3xl">

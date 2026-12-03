@@ -22,7 +22,7 @@ function FormSection({
 }) {
   return (
     <section className="flex flex-col gap-3 border-t border-zinc-100 pt-5 first:border-t-0 first:pt-0">
-      <h3 className="text-sm font-bold text-zinc-900">
+      <h3 className="text-base font-bold text-zinc-900">
         {title}
         {description && (
           <span className="ml-2 text-xs font-normal text-zinc-400">
@@ -172,10 +172,7 @@ export default function CourseForm({
 
       <FormSection title="담당">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="강사"
-            hint="이 강사의 로그인 계정이 영상 업로드·공지 작성 권한을 갖습니다."
-          >
+          <Field label="강사">
             <select
               name="instructorId"
               required
@@ -197,10 +194,7 @@ export default function CourseForm({
               ))}
             </select>
           </Field>
-          <Field
-            label="조교 (선택)"
-            hint="이 강좌 수강생의 성적 관리 권한을 가질 로그인 계정입니다."
-          >
+          <Field label="조교 (선택)">
             <select
               name="assistantProfileId"
               defaultValue={editingAssistantProfileId ?? ""}
@@ -219,10 +213,7 @@ export default function CourseForm({
 
       <FormSection title="수강 설정">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field
-            label="수강 기간(주)"
-            hint="주차별 관리의 주차 수로도 쓰입니다. 비우면 주차 없음."
-          >
+          <Field label="수강 기간(주)">
             <input
               name="durationWeeks"
               type="number"
@@ -237,7 +228,7 @@ export default function CourseForm({
               className={INPUT_CLASS}
             />
           </Field>
-          <Field label="강좌 시작일" hint="주차별 날짜 계산의 기준입니다.">
+          <Field label="강좌 시작일">
             <input
               name="startDate"
               type="date"
@@ -268,10 +259,7 @@ export default function CourseForm({
         </div>
       </FormSection>
 
-      <FormSection
-        title="강좌 정보"
-        description="선택 · 상세 페이지의 강좌 정보 표에 표시됩니다."
-      >
+      <FormSection title="강좌 정보">
         <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
           강좌 범위
           <textarea

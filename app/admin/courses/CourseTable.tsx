@@ -190,10 +190,10 @@ export default function CourseTable({
                 <td className="px-4 py-3 text-right">
                   <div className="flex items-center justify-end gap-3">
                     <Link
-                      href={`/admin/courses/${row.id}/lessons`}
+                      href={`/mypage/teaching/${row.id}`}
                       className="text-xs font-semibold text-brand-dark hover:underline"
                     >
-                      강좌 관리
+                      관리
                     </Link>
                     <Link
                       href={`/admin/courses?edit=${row.id}`}
