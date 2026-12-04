@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import { sendEmail } from "@/lib/mailer";
+import { isAdminLoginName } from "@/lib/adminAccess";
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_PER_PHONE = 5;
@@ -59,8 +60,11 @@ export async function findId(
     .select("username, phone, email")
     .eq("name", name);
 
+  // 관리자 계정의 아이디는 이 경로로 알려주지 않는다.
   const match = (candidates ?? []).find(
-    (candidate) => digitsOnly(candidate.phone) === digitsOnly(phone),
+    (candidate) =>
+      digitsOnly(candidate.phone) === digitsOnly(phone) &&
+      !isAdminLoginName(candidate.username),
   );
 
   // 일치 여부와 무관하게 항상 같은 응답을 준다 - 화면 메시지가 달라지면

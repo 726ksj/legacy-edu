@@ -3,6 +3,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidPassword, PASSWORD_REQUIREMENT_TEXT } from "@/lib/password";
 import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
+import { isAdminLoginName } from "@/lib/adminAccess";
+import { normalizeUsername } from "@/lib/username";
+import { revokeAllSessions } from "@/lib/sessions";
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_PER_PHONE = 5;
@@ -25,7 +28,7 @@ export async function resetPasswordSelfService(
 ): Promise<FindPasswordState> {
   const name = String(formData.get("name") ?? "").trim();
   const phone = String(formData.get("phone") ?? "").trim();
-  const username = String(formData.get("username") ?? "").trim();
+  const username = normalizeUsername(String(formData.get("username") ?? ""));
   const memberCode = String(formData.get("memberCode") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
@@ -61,6 +64,12 @@ export async function resetPasswordSelfService(
 
   if (!phoneOk || !ipOk) {
     return { error: RATE_LIMIT_MESSAGE };
+  }
+
+  // 관리자 계정은 이 셀프서비스 경로로 비밀번호를 바꿀 수 없다(일치하는 정보가
+  // 없을 때와 똑같은 메시지로 거절해서, 관리자 계정인지도 알 수 없게 한다).
+  if (isAdminLoginName(username)) {
+    return { error: "일치하는 회원 정보를 찾을 수 없습니다." };
   }
 
   const supabase = createAdminClient();
@@ -102,6 +111,9 @@ export async function resetPasswordSelfService(
   if (updateError) {
     return { error: "비밀번호 변경 중 오류가 발생했습니다." };
   }
+
+  // 예전 비밀번호로 로그인돼 있던 모든 기기를 로그아웃시킨다.
+  await revokeAllSessions(match.id);
 
   // 셀프서비스로 변경된 이력을 관리자가 확인할 수 있도록 남겨둔다.
   await supabase.from("password_reset_requests").insert({

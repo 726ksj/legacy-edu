@@ -37,6 +37,41 @@ export async function checkRateLimit(
   return true;
 }
 
+// "실패한 시도만" 세는 한도용 도구들 - 로그인처럼 성공한 시도는 횟수에 넣지
+// 않고, 실패했을 때만 recordAttempt로 쌓아서 한도를 넘었는지 본다.
+// (checkRateLimit은 확인과 동시에 한 번 쓴 것으로 센다.)
+export async function countRecentAttempts(
+  key: string,
+  windowMs: number,
+): Promise<number> {
+  const supabase = createAdminClient();
+  const since = new Date(Date.now() - windowMs).toISOString();
+
+  await supabase
+    .from("rate_limit_attempts")
+    .delete()
+    .eq("key", key)
+    .lt("created_at", since);
+
+  const { count } = await supabase
+    .from("rate_limit_attempts")
+    .select("id", { count: "exact", head: true })
+    .eq("key", key)
+    .gte("created_at", since);
+
+  return count ?? 0;
+}
+
+export async function recordAttempt(key: string): Promise<void> {
+  const supabase = createAdminClient();
+  await supabase.from("rate_limit_attempts").insert({ key });
+}
+
+export async function clearAttempts(key: string): Promise<void> {
+  const supabase = createAdminClient();
+  await supabase.from("rate_limit_attempts").delete().eq("key", key);
+}
+
 export async function getClientIp(): Promise<string> {
   const headerStore = await headers();
   const forwarded = headerStore.get("x-forwarded-for");

@@ -5,6 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidPassword, PASSWORD_REQUIREMENT_TEXT } from "@/lib/password";
 import { isValidEmail } from "@/lib/email";
+import {
+  clearAttempts,
+  countRecentAttempts,
+  recordAttempt,
+} from "@/lib/rateLimit";
 
 export interface UpdateProfileState {
   error?: string;
@@ -118,6 +123,16 @@ export async function changePassword(
     };
   }
 
+  // 로그인이 된 상태라도 "현재 비밀번호"를 계속 찍어볼 수 있으니, 로그인과
+  // 같은 방식으로 실패 횟수를 제한한다(15분에 5회).
+  const failKey = `pw-change-fail:user:${user.id}`;
+  const failures = await countRecentAttempts(failKey, 15 * 60 * 1000);
+  if (failures >= 5) {
+    return {
+      error: "시도가 너무 많습니다. 15분 후 다시 시도해주세요.",
+    };
+  }
+
   // 현재 세션이 오래 유지된 상태에서 화면만 열려있을 수 있으니, 실제로
   // 비밀번호를 아는지 재로그인으로 한 번 더 확인한 뒤에만 변경한다.
   const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -126,8 +141,10 @@ export async function changePassword(
   });
 
   if (signInError) {
+    await recordAttempt(failKey);
     return { error: "현재 비밀번호가 올바르지 않습니다." };
   }
+  await clearAttempts(failKey);
 
   const admin = createAdminClient();
   const { error: updateError } = await admin.auth.admin.updateUserById(
@@ -138,6 +155,9 @@ export async function changePassword(
   if (updateError) {
     return { error: "비밀번호 변경 중 오류가 발생했습니다." };
   }
+
+  // 이 기기(방금 재로그인한 세션)만 남기고 다른 모든 기기는 로그아웃시킨다.
+  await supabase.auth.signOut({ scope: "others" });
 
   return { success: true };
 }
