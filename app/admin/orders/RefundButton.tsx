@@ -5,7 +5,13 @@ import { refundOrder, type RefundState } from "./actions";
 
 const initialState: RefundState = {};
 
-export default function RefundButton({ orderId }: { orderId: string }) {
+export default function RefundButton({
+  orderId,
+  itemCount = 1,
+}: {
+  orderId: string;
+  itemCount?: number;
+}) {
   const boundAction = refundOrder.bind(null, orderId);
   const [state, formAction, isPending] = useActionState(
     boundAction,
@@ -18,7 +24,9 @@ export default function RefundButton({ orderId }: { orderId: string }) {
       onSubmit={(e) => {
         if (
           !window.confirm(
-            "이 주문을 환불할까요? 토스 결제가 취소되고 수강 등록도 함께 취소됩니다.",
+            itemCount > 1
+              ? `이 줄이 속한 주문 전체(강좌 ${itemCount}개)가 한 번에 환불됩니다. 토스 결제가 취소되고 수강 등록도 모두 취소됩니다. 계속할까요?`
+              : "이 주문을 환불할까요? 토스 결제가 취소되고 수강 등록도 함께 취소됩니다.",
           )
         ) {
           e.preventDefault();

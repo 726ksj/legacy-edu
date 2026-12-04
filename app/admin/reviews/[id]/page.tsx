@@ -33,10 +33,6 @@ export default async function Page({
         ← 수강생 리뷰 관리
       </Link>
       <h1 className="text-2xl font-bold text-zinc-900">{review.name} 리뷰 수정</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        리뷰 내용을 수정하거나 삭제할 수 있습니다.
-      </p>
-
       <div className="mt-6 max-w-lg">
         <EditReviewForm review={review} />
       </div>

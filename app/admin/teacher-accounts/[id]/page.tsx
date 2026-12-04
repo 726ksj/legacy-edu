@@ -47,24 +47,11 @@ export default async function Page({
         {account.name} 강사 계정 정보
       </h1>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="flex flex-col gap-6">
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900">계정 정보</h2>
-            <div className="mt-3">
-              <EditStaffAccountForm role="teacher" account={account} />
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900">기기 관리</h2>
-            <div className="mt-3">
-              <StaffDeviceSection
-                role="teacher"
-                userId={account.id}
-                devices={devices ?? []}
-              />
-            </div>
+      <div className="mt-6 flex flex-col gap-6">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">계정 정보</h2>
+          <div className="mt-3">
+            <EditStaffAccountForm role="teacher" account={account} />
           </div>
         </div>
 
@@ -89,9 +76,20 @@ export default async function Page({
             )}
           </div>
         </div>
+
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">기기 관리</h2>
+          <div className="mt-3">
+            <StaffDeviceSection
+              role="teacher"
+              userId={account.id}
+              devices={devices ?? []}
+            />
+          </div>
+        </div>
       </div>
 
-      <div className="mt-6 max-w-4xl rounded-lg border border-red-200 bg-red-50 p-4">
+      <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4">
         <p className="text-sm font-semibold text-red-700">위험 구역</p>
         <p className="mt-1 text-xs text-red-600">
           탈퇴 처리하면 로그인 계정과 프로필, 강좌 배정 정보가 모두 삭제되며

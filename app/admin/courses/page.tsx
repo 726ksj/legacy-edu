@@ -54,20 +54,6 @@ export default async function Page({
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">강좌 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        개설 강좌 정보를 등록/수정하는 페이지입니다.
-      </p>
-
-      <div className="mt-6">
-        <CourseForm
-          key={editingCourse?.id ?? "new"}
-          instructors={instructors ?? []}
-          assistants={assistants ?? []}
-          editingCourse={editingCourse}
-          editingAssistantProfileId={currentAssistantProfileId}
-        />
-      </div>
-
       {error && (
         <p className="mt-6 text-sm font-medium text-red-500">
           목록을 불러오지 못했습니다: {error.message}
@@ -78,6 +64,16 @@ export default async function Page({
         <CourseTable
           courses={courses ?? []}
           editingCourseId={editingCourse?.id}
+        />
+      </div>
+
+      <div className="mt-6">
+        <CourseForm
+          key={editingCourse?.id ?? "new"}
+          instructors={instructors ?? []}
+          assistants={assistants ?? []}
+          editingCourse={editingCourse}
+          editingAssistantProfileId={currentAssistantProfileId}
         />
       </div>
     </div>

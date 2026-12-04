@@ -20,11 +20,6 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">홈/소개 문구 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        홈 화면 히어로 문구, LEGACY 소개 페이지 본문, 레가시 아카데미 시스템 문구,
-        하단 푸터의 사업자 정보를 수정하는 페이지입니다.
-      </p>
-
       {error && (
         <p className="mt-6 text-sm font-medium text-red-500">
           내용을 불러오지 못했습니다: {error.message}

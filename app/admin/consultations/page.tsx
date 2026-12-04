@@ -39,10 +39,9 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">상담 신청 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        학생/학부모가 신청한 상담 내역을 확인하고 처리하는 페이지입니다.
+      <p className="mt-2 text-sm text-zinc-500">
         {pendingCount > 0 && (
-          <span className="ml-2 font-semibold text-brand-dark">
+          <span className="font-semibold text-brand-dark">
             대기중 {pendingCount}건
           </span>
         )}

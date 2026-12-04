@@ -48,11 +48,6 @@ export default async function Page() {
       <h1 className="mt-2 text-2xl font-bold text-zinc-900">
         학교급·트랙 관리
       </h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        커리큘럼 카테고리를 배정할 학교급(고등/중등)과 그 하위 트랙(예:
-        예비 고등, 고등 내신)을 관리합니다.
-      </p>
-
       <div className="mt-6">
         <AddLevelForm />
       </div>

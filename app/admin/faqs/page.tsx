@@ -23,10 +23,6 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">FAQ 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        고객센터 페이지에 노출되는 자주 묻는 질문을 관리합니다.
-      </p>
-
       <div className="mt-6">
         <AddFaqForm />
       </div>

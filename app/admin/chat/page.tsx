@@ -14,10 +14,6 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">채팅 모니터링</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        강좌를 선택하면 그 강좌의 학생별 채팅방을 확인할 수 있습니다.
-      </p>
-
       {error && (
         <p className="mt-6 text-sm font-medium text-red-500">
           목록을 불러오지 못했습니다: {error.message}

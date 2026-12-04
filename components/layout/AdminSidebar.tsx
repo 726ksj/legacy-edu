@@ -21,8 +21,6 @@ const ADMIN_NAV_GROUPS = [
     title: "강좌 운영",
     items: [
       { label: "강좌 관리", href: "/admin/courses" },
-      { label: "단어장 관리", href: "/admin/vocabulary" },
-      { label: "성적 관리", href: "/admin/score-report-categories" },
       { label: "채팅 모니터링", href: "/admin/chat" },
     ],
   },
@@ -30,7 +28,7 @@ const ADMIN_NAV_GROUPS = [
     title: "회원 관리",
     items: [
       { label: "회원코드 관리", href: "/admin/member-codes" },
-      { label: "회원 관리", href: "/admin/users" },
+      { label: "학생 관리", href: "/admin/users" },
       { label: "조교 관리", href: "/admin/assistant-accounts" },
       { label: "강사 관리", href: "/admin/instructors" },
     ],

@@ -33,10 +33,6 @@ export default async function Page({
         ← 팝업 관리
       </Link>
       <h1 className="text-2xl font-bold text-zinc-900">팝업 수정</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        팝업 내용을 수정하거나 삭제할 수 있습니다.
-      </p>
-
       <div className="mt-6 max-w-2xl">
         <EditPopupForm popup={popup} />
       </div>

@@ -31,11 +31,9 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">1:1 문의 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        고객센터 화면에서 접수된 1:1 이용문의를 확인하고 처리하는
-        페이지입니다.
+      <p className="mt-2 text-sm text-zinc-500">
         {pendingCount > 0 && (
-          <span className="ml-2 font-semibold text-brand-dark">
+          <span className="font-semibold text-brand-dark">
             대기중 {pendingCount}건
           </span>
         )}

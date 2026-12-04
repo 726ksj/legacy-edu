@@ -57,12 +57,6 @@ export default async function Page() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-zinc-900">커리큘럼 관리</h1>
-          <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-            홈 상단 &ldquo;커리큘럼&rdquo; 메뉴 하위에 노출되는 콘텐츠 블록을
-            관리합니다. 학교급·트랙에 배정된 항목은{" "}
-            <code>/curriculum/[학교급]/[트랙]/[슬러그]</code>로, 미배정
-            항목은 추후 홈 화면에 노출됩니다.
-          </p>
         </div>
         <Link
           href="/admin/curriculum/structure"

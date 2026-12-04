@@ -59,9 +59,6 @@ export default function SiteContentForm({
           rows={12}
           className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand"
         />
-        <p className="text-xs font-normal text-zinc-400">
-          빈 줄로 문단을 구분해주세요.
-        </p>
       </div>
 
       <div className="flex flex-col gap-4 border-t border-zinc-100 pt-6">
@@ -192,9 +189,6 @@ export default function SiteContentForm({
           rows={14}
           className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand"
         />
-        <p className="text-xs font-normal text-zinc-400">
-          /refund-policy 페이지에 그대로 노출됩니다. 빈 줄로 조항을 구분해주세요.
-        </p>
       </div>
 
       {state.error && (

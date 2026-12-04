@@ -18,11 +18,6 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">팝업 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        홈페이지 접속 시 뜨는 팝업을 등록·수정하고, 노출 여부를 켜고 끌 수
-        있습니다. 여러 개를 만들어두고 그중 노출할 것만 켜두면 됩니다.
-      </p>
-
       <div className="mt-6">
         <PopupForm />
       </div>

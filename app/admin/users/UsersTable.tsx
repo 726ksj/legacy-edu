@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { formatPhone } from "@/lib/formatPhone";
 import { useMemo, useState } from "react";
 
 interface UserRow {
   id: string;
+  username: string;
   name: string;
+  phone: string | null;
   school: string | null;
   grade: string | null;
 }
@@ -94,6 +97,8 @@ export default function UsersTable({ users }: { users: UserRow[] }) {
           <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">
             <tr>
               <th className="px-4 py-3">이름</th>
+              <th className="px-4 py-3">아이디</th>
+              <th className="px-4 py-3">전화번호</th>
               <th className="px-4 py-3">학교</th>
               <th className="px-4 py-3">학년</th>
               <th className="px-4 py-3" />
@@ -104,6 +109,10 @@ export default function UsersTable({ users }: { users: UserRow[] }) {
               <tr key={row.id}>
                 <td className="px-4 py-3 font-medium text-zinc-900">
                   {row.name}
+                </td>
+                <td className="px-4 py-3 text-zinc-500">{row.username}</td>
+                <td className="px-4 py-3 text-zinc-500">
+                  {row.phone ? formatPhone(row.phone) : "-"}
                 </td>
                 <td className="px-4 py-3 text-zinc-500">
                   {row.school ?? "-"}
@@ -121,7 +130,7 @@ export default function UsersTable({ users }: { users: UserRow[] }) {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
                   {users.length === 0
                     ? "가입한 회원이 없습니다."
                     : "조건에 맞는 회원이 없습니다."}

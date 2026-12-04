@@ -31,16 +31,6 @@ export default async function Page() {
   return (
     <div className="flex flex-1 flex-col p-8">
       <h1 className="text-2xl font-bold text-zinc-900">강사 관리</h1>
-      <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-        강좌 상세 화면에 노출되는 강사 프로필(사진/소개)을 등록/관리합니다.
-        등록한 강사는 강좌 관리에서 선택해 연결할 수 있습니다. 강사 로그인
-        계정 관리(정보 수정/삭제)도 여기서 함께 합니다.
-      </p>
-
-      <div className="mt-6">
-        <InstructorForm teachers={availableTeachers} />
-      </div>
-
       {error && (
         <p className="mt-6 text-sm font-medium text-red-500">
           목록을 불러오지 못했습니다: {error.message}
@@ -102,15 +92,15 @@ export default async function Page() {
         </table>
       </div>
 
+      <div className="mt-8">
+        <InstructorForm teachers={availableTeachers} />
+      </div>
+
       {unlinkedTeachers.length > 0 && (
         <div className="mt-8">
           <h2 className="text-sm font-semibold text-zinc-700">
             강사 카드에 연결되지 않은 강사 계정
           </h2>
-          <p className="mt-1 text-xs text-zinc-400">
-            위 목록의 강사 카드와 아직 연결 안 된 강사 계정입니다. 이름만
-            눌러도 계정 관리 화면으로 이동합니다.
-          </p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {unlinkedTeachers.map((teacher) => (
               <li key={teacher.id}>

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { formatDateTime } from "@/lib/formatDateTime";
 import type { StaffAccountRow } from "@/lib/staffAccounts";
 
 export default function StaffAccountsTable({
@@ -17,7 +16,6 @@ export default function StaffAccountsTable({
             <th className="px-4 py-3">이름</th>
             <th className="px-4 py-3">아이디</th>
             <th className="px-4 py-3">전화번호</th>
-            <th className="px-4 py-3">가입일</th>
             <th className="px-4 py-3" />
           </tr>
         </thead>
@@ -29,9 +27,6 @@ export default function StaffAccountsTable({
               </td>
               <td className="px-4 py-3 text-zinc-500">{row.username}</td>
               <td className="px-4 py-3 text-zinc-500">{row.phone}</td>
-              <td className="px-4 py-3 text-zinc-500">
-                {formatDateTime(row.created_at)}
-              </td>
               <td className="px-4 py-3 text-right">
                 <Link
                   href={`${basePath}/${row.id}`}
@@ -44,7 +39,7 @@ export default function StaffAccountsTable({
           ))}
           {accounts.length === 0 && (
             <tr>
-              <td colSpan={5} className="px-4 py-8 text-center text-zinc-400">
+              <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
                 가입한 계정이 없습니다.
               </td>
             </tr>

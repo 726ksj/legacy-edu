@@ -5,17 +5,8 @@ import { formatDateTime } from "@/lib/formatDateTime";
 import EditUserForm from "./EditUserForm";
 import DeviceSection from "./DeviceSection";
 import DeleteUserButton from "../DeleteUserButton";
-import {
-  addScoreReport,
-  updateScoreReport,
-  deleteScoreReport,
-} from "./score-actions";
 import { deleteEnrollment } from "../actions";
 import DeleteEnrollmentButton from "./DeleteEnrollmentButton";
-import ScoreReportSection, {
-  type ScoreReportEntry,
-} from "@/components/admin/ScoreReportSection";
-import { getScoreReportCategories } from "@/lib/scoreReports";
 
 export const dynamic = "force-dynamic";
 
@@ -24,17 +15,6 @@ interface EnrollmentRow {
   course_id: string;
   enrolled_at: string;
   courses: { subject: string; title: string } | null;
-}
-
-interface ScoreReportRow {
-  id: string;
-  report_type: string;
-  title: string;
-  subject: string | null;
-  score: string;
-  exam_date: string | null;
-  memo: string | null;
-  extra_data: Record<string, string> | null;
 }
 
 interface DeviceRow {
@@ -65,9 +45,7 @@ export default async function Page({
 
   const [
     { data: enrollments },
-    { data: scoreReports },
     { data: devices },
-    categories,
   ] = await Promise.all([
     supabase
       .from("enrollments")
@@ -76,36 +54,12 @@ export default async function Page({
       .order("enrolled_at", { ascending: false })
       .returns<EnrollmentRow[]>(),
     supabase
-      .from("score_reports")
-      .select(
-        "id, report_type, title, subject, score, exam_date, memo, extra_data",
-      )
-      .eq("profile_id", id)
-      .order("exam_date", { ascending: false })
-      .returns<ScoreReportRow[]>(),
-    supabase
       .from("user_devices")
       .select("id, user_agent, created_at, last_seen_at")
       .eq("user_id", id)
       .order("last_seen_at", { ascending: false })
       .returns<DeviceRow[]>(),
-    getScoreReportCategories(),
   ]);
-
-  const scoreReportsByType = new Map<string, ScoreReportEntry[]>();
-  for (const row of scoreReports ?? []) {
-    const list = scoreReportsByType.get(row.report_type) ?? [];
-    list.push({
-      id: row.id,
-      title: row.title,
-      subject: row.subject,
-      score: row.score,
-      examDate: row.exam_date,
-      memo: row.memo,
-      extraData: row.extra_data ?? {},
-    });
-    scoreReportsByType.set(row.report_type, list);
-  }
 
   return (
     <div className="flex flex-1 flex-col p-8">
@@ -113,116 +67,70 @@ export default async function Page({
         href="/admin/users"
         className="mb-2 text-xs font-medium text-zinc-400 hover:text-brand-dark"
       >
-        ← 회원 관리
+        ← 학생 관리
       </Link>
       <h1 className="text-2xl font-bold text-zinc-900">
-        {user.name} 회원 정보
+        {user.name} 학생 정보
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-zinc-500">
         아이디 {user.username} · 가입일{" "}
         {formatDateTime(user.created_at)}
       </p>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <div className="flex flex-col gap-6">
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900">회원 정보</h2>
-            <div className="mt-3">
-              <EditUserForm user={user} />
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900">기기 관리</h2>
-            <div className="mt-3">
-              <DeviceSection userId={user.id} devices={devices ?? []} />
-            </div>
+      <div className="mt-6 flex flex-col gap-6">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">계정 정보</h2>
+          <div className="mt-3">
+            <EditUserForm user={user} />
           </div>
         </div>
 
-        <div className="flex flex-col gap-6">
-          <div>
-            <h2 className="text-lg font-bold text-zinc-900">수강 중인 강좌</h2>
-            <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200 bg-white">
-              {(!enrollments || enrollments.length === 0) && (
-                <p className="px-4 py-6 text-center text-sm text-zinc-400">
-                  수강 중인 강좌가 없습니다.
-                </p>
-              )}
-              {enrollments && enrollments.length > 0 && (
-                <ul className="divide-y divide-zinc-100">
-                  {enrollments.map((enrollment) => (
-                    <li
-                      key={enrollment.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3"
-                    >
-                      <div>
-                        <p className="text-sm font-medium text-zinc-900">
-                          [{enrollment.courses?.subject}]{" "}
-                          {enrollment.courses?.title}
-                        </p>
-                        <p className="text-xs text-zinc-400">
-                          등록일{" "}
-                          {new Date(enrollment.enrolled_at).toLocaleString(
-                            "ko-KR",
-                          )}
-                        </p>
-                      </div>
-                      <DeleteEnrollmentButton
-                        action={deleteEnrollment.bind(null, enrollment.id)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">수강 중인 강좌</h2>
+          <div className="mt-3 overflow-hidden rounded-lg border border-zinc-200 bg-white">
+            {(!enrollments || enrollments.length === 0) && (
+              <p className="px-4 py-6 text-center text-sm text-zinc-400">
+                수강 중인 강좌가 없습니다.
+              </p>
+            )}
+            {enrollments && enrollments.length > 0 && (
+              <ul className="divide-y divide-zinc-100">
+                {enrollments.map((enrollment) => (
+                  <li
+                    key={enrollment.id}
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-medium text-zinc-900">
+                        [{enrollment.courses?.subject}]{" "}
+                        {enrollment.courses?.title}
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        등록일{" "}
+                        {new Date(enrollment.enrolled_at).toLocaleString(
+                          "ko-KR",
+                        )}
+                      </p>
+                    </div>
+                    <DeleteEnrollmentButton
+                      action={deleteEnrollment.bind(null, enrollment.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
+        </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-zinc-900">리포트</h2>
-              {categories.length > 0 && (
-                <Link
-                  href={`/admin/users/${user.id}/dashboard`}
-                  className="text-xs font-semibold text-brand-dark hover:underline"
-                >
-                  대시보드
-                </Link>
-              )}
-            </div>
-            <div className="mt-3 flex flex-col gap-4">
-              {categories.map((category) => (
-                <ScoreReportSection
-                  key={category.id}
-                  label={category.label}
-                  entries={scoreReportsByType.get(category.slug) ?? []}
-                  extraFieldLabels={category.extra_field_labels}
-                  addAction={addScoreReport.bind(
-                    null,
-                    user.id,
-                    category.slug,
-                    category.extra_field_labels,
-                  )}
-                  updateAction={updateScoreReport.bind(
-                    null,
-                    user.id,
-                    category.extra_field_labels,
-                  )}
-                  deleteAction={deleteScoreReport.bind(null, user.id)}
-                />
-              ))}
-              {categories.length === 0 && (
-                <p className="text-sm text-zinc-400">
-                  등록된 리포트 카테고리가 없습니다. 관리자 메뉴의 &quot;성적 리포트
-                  카테고리 관리&quot;에서 먼저 추가해주세요.
-                </p>
-              )}
-            </div>
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">기기 관리</h2>
+          <div className="mt-3">
+            <DeviceSection userId={user.id} devices={devices ?? []} />
           </div>
         </div>
       </div>
 
-      <div className="mt-6 max-w-4xl rounded-lg border border-red-200 bg-red-50 p-4">
+      <div className="mt-6 rounded-lg border border-red-200 bg-red-50 p-4">
         <p className="text-sm font-semibold text-red-700">위험 구역</p>
         <p className="mt-1 text-xs text-red-600">
           탈퇴 처리하면 로그인 계정과 프로필, 수강 등록 정보가 모두 삭제되며

@@ -74,10 +74,6 @@ export default function CourseTable({
 
   return (
     <div>
-      <p className="mb-1 text-right text-xs text-zinc-400">
-        {filtered.length} / {courses.length}개
-      </p>
-
       <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">

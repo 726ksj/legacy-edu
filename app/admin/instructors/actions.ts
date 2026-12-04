@@ -93,7 +93,6 @@ export async function updateInstructor(
   const subject = String(formData.get("subject") ?? "").trim();
   const bio = String(formData.get("bio") ?? "").trim();
   const photo = formData.get("photo");
-  const profileId = String(formData.get("profileId") ?? "").trim() || null;
 
   if (!name || !subject) {
     return { error: "강사 이름과 과목을 입력해주세요." };
@@ -105,13 +104,11 @@ export async function updateInstructor(
     name: string;
     subject: string;
     bio: string | null;
-    profile_id: string | null;
     photo_url?: string;
   } = {
     name,
     subject,
     bio: bio || null,
-    profile_id: profileId,
   };
 
   if (photo instanceof File && photo.size > 0) {
