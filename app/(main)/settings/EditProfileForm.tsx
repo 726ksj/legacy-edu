@@ -91,6 +91,15 @@ export default function EditProfileForm({
           아이디 찾기 결과를 받을 이메일이에요.
         </span>
       </label>
+      <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
+        주소
+        <input
+          name="address"
+          defaultValue={profile.address === "-" ? "" : profile.address}
+          required={!isStaff}
+          className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand"
+        />
+      </label>
       {!isStaff && (
         <>
           <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
@@ -100,15 +109,6 @@ export default function EditProfileForm({
               type="tel"
               value={guardianPhone}
               onChange={(e) => setGuardianPhone(formatPhoneInput(e.target.value))}
-              required
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
-            주소
-            <input
-              name="address"
-              defaultValue={profile.address}
               required
               className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand"
             />

@@ -44,16 +44,20 @@ export async function updateProfile(
     .eq("id", user.id)
     .maybeSingle();
 
-  // 강사/조교 계정은 보호자연락처/주소/학교/학년 화면 자체가 없으니,
-  // 폼에서 안 보내온 값을 그대로 덮어써서 비워버리면 안 된다 - 학생
-  // 계정일 때만 이 필드들을 같이 갱신한다.
+  // 강사/조교 계정은 보호자연락처/학교/학년 화면 자체가 없으니, 폼에서 안
+  // 보내온 값을 그대로 덮어써서 비워버리면 안 된다 - 학생 계정일 때만 이
+  // 필드들을 같이 갱신한다. 주소는 모두가 수정할 수 있다(강사/조교는 선택).
   const isStaff = existingProfile?.role !== "student";
 
   const update: Record<string, unknown> = { phone, email: email || null };
+  const address = String(formData.get("address") ?? "").trim();
 
-  if (!isStaff) {
+  if (isStaff) {
+    // 이전에 가입한 강사/조교는 주소가 "-"로 들어 있다 - 비워서 보내면
+    // 기존 값을 그대로 둔다.
+    if (address) update.address = address;
+  } else {
     const guardianPhone = String(formData.get("guardianPhone") ?? "").trim();
-    const address = String(formData.get("address") ?? "").trim();
     const school = String(formData.get("school") ?? "").trim();
     const grade = String(formData.get("grade") ?? "").trim();
 
