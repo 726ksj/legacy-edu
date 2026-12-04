@@ -51,7 +51,7 @@ export default async function Page({
   const weekLabel = writingSet.week !== null ? `${writingSet.week}주차` : "주차 미지정";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-12">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-12">
       <div>
         <Link
           href={`/mypage/teaching/${courseId}/week/${writingSet.week ?? "none"}`}

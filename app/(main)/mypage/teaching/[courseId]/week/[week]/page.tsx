@@ -47,7 +47,7 @@ export default async function Page({
   const range = week === null ? null : weekDateRange(course.start_date, week);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-10 px-4 py-6 sm:px-6 sm:py-16">
+    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-4 py-6 sm:px-6 sm:py-16">
       <div>
         <Link
           href={`/mypage/teaching/${courseId}`}
