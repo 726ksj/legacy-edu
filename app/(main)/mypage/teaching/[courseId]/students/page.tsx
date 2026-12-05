@@ -104,8 +104,8 @@ export default async function Page({
         </p>
       )}
 
-      <AddStudentsPanel courseId={courseId} candidates={candidates} />
       <StudentRoster courseId={courseId} students={roster} />
+      <AddStudentsPanel courseId={courseId} candidates={candidates} />
     </div>
   );
 }

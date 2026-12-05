@@ -1,49 +1,99 @@
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireCourseGradeManager } from "@/lib/teachers";
+import { currentWeek, weeksOf } from "@/lib/weeks";
 import {
-  REVIEW_NEEDED_THRESHOLD,
   buildStudentResults,
-  buildStudentWrongSummary,
-  buildWordStats,
-  summarizeResults,
   type ResultAttempt,
-  type ResultNote,
-  type ResultStatus,
   type ResultStudent,
 } from "@/lib/vocabResults";
 
 export const dynamic = "force-dynamic";
 
-interface VocabSetRow {
+type TestType = "vocab" | "writing" | "order" | "sentence";
+
+const TEST_TYPES: { key: TestType; label: string }[] = [
+  { key: "vocab", label: "단어(VOCA)" },
+  { key: "writing", label: "어순 배열" },
+  { key: "order", label: "순서 배열" },
+  { key: "sentence", label: "문장 배열" },
+];
+
+interface SetRow {
   id: string;
   title: string;
   week: number | null;
   created_at: string;
-  is_hidden: boolean;
 }
 
-interface AssignmentRow {
-  vocab_sets: VocabSetRow | null;
+interface VocabAssignmentRow {
+  vocab_sets: SetRow | null;
 }
 
 interface EnrollmentRow {
   profiles: ResultStudent | null;
 }
 
-interface NoteRow extends ResultNote {
+interface VocabAttemptRow extends ResultAttempt {
   vocab_set_id: string;
 }
 
-const STATUS_LABEL: Record<ResultStatus, { label: string; className: string }> = {
-  completed: { label: "완료", className: "bg-brand-light text-brand-dark" },
-  in_progress: { label: "진행 중", className: "bg-amber-100 text-amber-700" },
-  not_started: { label: "미응시", className: "bg-zinc-100 text-zinc-500" },
-};
+interface CompletionRow {
+  profile_id: string;
+  set_id: string;
+  is_late: boolean | null;
+  score: number | null;
+  points: number | null;
+  max_points: number | null;
+}
+
+const SET_TABLE = {
+  writing: "writing_sets",
+  order: "order_sets",
+  sentence: "sentence_sets",
+} as const;
+
+const COMPLETION_TABLE = {
+  writing: "writing_set_completions",
+  order: "order_set_completions",
+  sentence: "sentence_set_completions",
+} as const;
+
+const SET_ID_COLUMN = {
+  writing: "writing_set_id",
+  order: "order_set_id",
+  sentence: "sentence_set_id",
+} as const;
+
+const ROUND_COLUMNS = [
+  { roundNo: 1, label: "1차 시험" },
+  { roundNo: 2, label: "1차 재시험" },
+  { roundNo: 3, label: "2차 시험" },
+  { roundNo: 4, label: "2차 재시험" },
+];
 
 function formatScore(score: number | null | undefined) {
-  return score === null || score === undefined ? "-" : `${Math.round(score * 10) / 10}점`;
+  return score === null || score === undefined ? "-" : `${Math.round(score * 10) / 10}`;
+}
+
+function chipClass(active: boolean) {
+  return (
+    "rounded-full px-3 py-1.5 text-xs font-semibold " +
+    (active
+      ? "bg-zinc-800 text-white"
+      : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400")
+  );
+}
+
+// 한 줄(학생 × 시험 세트)에 보여줄 값.
+interface ResultLine {
+  key: string;
+  testLabel: string;
+  rounds: (number | null)[];
+  finalScore: number | null;
+  late: boolean;
 }
 
 export default async function Page({
@@ -51,10 +101,10 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ courseId: string }>;
-  searchParams: Promise<{ tab?: string; set?: string }>;
+  searchParams: Promise<{ week?: string }>;
 }) {
   const { courseId } = await params;
-  const { tab: tabParam, set: setParam } = await searchParams;
+  const { week: weekParam } = await searchParams;
 
   // 관리자, 담당 강사, 담당 조교만 볼 수 있다(조회 전용).
   try {
@@ -63,38 +113,51 @@ export default async function Page({
     notFound();
   }
 
-  const tab = tabParam === "wrong" ? "wrong" : "students";
   const supabase = createAdminClient();
 
   const { data: course } = await supabase
     .from("courses")
-    .select("id, title")
+    .select("id, title, start_date, total_weeks")
     .eq("id", courseId)
     .maybeSingle();
   if (!course) {
     notFound();
   }
 
-  const [{ data: assignmentRows, error: setsError }, { data: enrollmentRows }] = await Promise.all([
-    supabase
-      .from("vocab_assignments")
-      .select("vocab_sets(id, title, week, created_at, is_hidden)")
-      .eq("course_id", courseId)
-      .returns<AssignmentRow[]>(),
-    supabase
-      .from("enrollments")
-      .select("profiles(id, name, username, school, grade)")
-      .eq("course_id", courseId)
-      .returns<EnrollmentRow[]>(),
-  ]);
+  const [vocabAssignments, writingSets, orderSets, sentenceSets, { data: enrollmentRows }] =
+    await Promise.all([
+      supabase
+        .from("vocab_assignments")
+        .select("vocab_sets(id, title, week, created_at)")
+        .eq("course_id", courseId)
+        .returns<VocabAssignmentRow[]>(),
+      supabase.from(SET_TABLE.writing).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
+      supabase.from(SET_TABLE.order).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
+      supabase.from(SET_TABLE.sentence).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
+      supabase
+        .from("enrollments")
+        .select("profiles(id, name, username, school, grade)")
+        .eq("course_id", courseId)
+        .returns<EnrollmentRow[]>(),
+    ]);
 
-  const sets = (assignmentRows ?? [])
-    .map((row) => row.vocab_sets)
-    .filter((set): set is VocabSetRow => set !== null)
-    .sort(
-      (a, b) =>
-        (a.week ?? 99) - (b.week ?? 99) || a.created_at.localeCompare(b.created_at),
-    );
+  let loadError: string | null =
+    vocabAssignments.error?.message ??
+    writingSets.error?.message ??
+    orderSets.error?.message ??
+    sentenceSets.error?.message ??
+    null;
+
+  const byCreated = (a: SetRow, b: SetRow) => a.created_at.localeCompare(b.created_at);
+  const setsByType: Record<TestType, SetRow[]> = {
+    vocab: (vocabAssignments.data ?? [])
+      .map((row) => row.vocab_sets)
+      .filter((set): set is SetRow => set !== null)
+      .sort(byCreated),
+    writing: (writingSets.data ?? []).sort(byCreated),
+    order: (orderSets.data ?? []).sort(byCreated),
+    sentence: (sentenceSets.data ?? []).sort(byCreated),
+  };
 
   const students = (enrollmentRows ?? [])
     .map((row) => row.profiles)
@@ -102,275 +165,143 @@ export default async function Page({
     .sort((a, b) => a.name.localeCompare(b.name, "ko"));
   const studentIds = students.map((s) => s.id);
 
-  // 학생별 결과는 단어장 하나를, 반 오답 현황은 전체(또는 하나)를 본다.
-  const selectedSet =
-    tab === "students"
-      ? (sets.find((s) => s.id === setParam) ?? sets[sets.length - 1] ?? null)
-      : (sets.find((s) => s.id === setParam) ?? null);
+  // 주차 선택: 기본은 이번 주, 이번 주 자료가 없으면 자료가 있는 가장 최근 주차.
+  const totalWeeks = course.total_weeks as number | null;
+  const weekOptions = weeksOf(totalWeeks);
+  const hasSetsInWeek = (w: number | null) =>
+    TEST_TYPES.some((t) => setsByType[t.key].some((s) => s.week === w));
+  const hasUnassigned = hasSetsInWeek(null);
+
+  let week: number | null;
+  if (weekParam === "none") {
+    week = null;
+  } else if (weekParam && weekOptions.includes(Number(weekParam))) {
+    week = Number(weekParam);
+  } else {
+    const thisWeek = totalWeeks ? currentWeek(course.start_date, totalWeeks) : null;
+    const withSets = weekOptions.filter(hasSetsInWeek);
+    week =
+      thisWeek && hasSetsInWeek(thisWeek)
+        ? thisWeek
+        : (withSets[withSets.length - 1] ?? weekOptions[0] ?? null);
+  }
+
+  const weekSets: Record<TestType, SetRow[]> = {
+    vocab: setsByType.vocab.filter((s) => s.week === week),
+    writing: setsByType.writing.filter((s) => s.week === week),
+    order: setsByType.order.filter((s) => s.week === week),
+    sentence: setsByType.sentence.filter((s) => s.week === week),
+  };
+
+  // 선택한 주차의 모든 시험 결과를 한 번에 가져온다.
+  const vocabSetIds = weekSets.vocab.map((s) => s.id);
+  const [vocabAttempts, ...completionResults] = students.length === 0
+    ? [{ data: [] as VocabAttemptRow[], error: null }, ...(["writing", "order", "sentence"] as const).map(() => ({ data: [] as CompletionRow[], error: null }))]
+    : await Promise.all([
+        vocabSetIds.length > 0
+          ? supabase
+              .from("vocab_test_attempts")
+              .select("profile_id, vocab_set_id, round_no, status, score, correct_count, total_count, is_late")
+              .in("vocab_set_id", vocabSetIds)
+              .in("profile_id", studentIds)
+              .returns<VocabAttemptRow[]>()
+          : Promise.resolve({ data: [] as VocabAttemptRow[], error: null }),
+        ...(["writing", "order", "sentence"] as const).map(async (type) => {
+          const ids = weekSets[type].map((s) => s.id);
+          if (ids.length === 0) return { data: [] as CompletionRow[], error: null };
+          const columns =
+            type === "writing"
+              ? `profile_id, ${SET_ID_COLUMN[type]}, points, max_points`
+              : `profile_id, ${SET_ID_COLUMN[type]}, is_late, score`;
+          const { data, error } = await supabase
+            .from(COMPLETION_TABLE[type])
+            .select(columns)
+            .in(SET_ID_COLUMN[type], ids)
+            .in("profile_id", studentIds)
+            .returns<Record<string, unknown>[]>();
+          return {
+            data: (data ?? []).map((row) => ({
+              profile_id: row.profile_id as string,
+              set_id: row[SET_ID_COLUMN[type]] as string,
+              is_late: (row.is_late as boolean | undefined) ?? null,
+              score: (row.score as number | null | undefined) ?? null,
+              points: (row.points as number | null | undefined) ?? null,
+              max_points: (row.max_points as number | null | undefined) ?? null,
+            })) as CompletionRow[],
+            error,
+          };
+        }),
+      ]);
+  loadError =
+    loadError ??
+    vocabAttempts.error?.message ??
+    completionResults.find((r) => r.error)?.error?.message ??
+    null;
+
+  const completionsByType: Record<Exclude<TestType, "vocab">, CompletionRow[]> = {
+    writing: completionResults[0].data,
+    order: completionResults[1].data,
+    sentence: completionResults[2].data,
+  };
+
+  // 학생별로 시험 줄을 만든다(주차에 같은 종류 시험이 여러 개면 세트마다 한 줄).
+  const linesFor = (student: ResultStudent): ResultLine[] =>
+    TEST_TYPES.flatMap(({ key, label }) => {
+      const sets = weekSets[key];
+      if (sets.length === 0) {
+        return [
+          {
+            key: `${student.id}-${key}`,
+            testLabel: label,
+            rounds: ROUND_COLUMNS.map(() => null),
+            finalScore: null,
+            late: false,
+          },
+        ];
+      }
+      return sets.map((set): ResultLine => {
+        const testLabel = sets.length > 1 ? `${label} · ${set.title}` : label;
+        if (key === "vocab") {
+          const attempts = (vocabAttempts.data ?? []).filter(
+            (a) => a.vocab_set_id === set.id,
+          );
+          const [row] = buildStudentResults([student], attempts);
+          return {
+            key: `${student.id}-${set.id}`,
+            testLabel,
+            rounds: ROUND_COLUMNS.map(({ roundNo }) => {
+              const attempt = row.rounds[roundNo];
+              return attempt?.status === "completed" ? (attempt.score ?? null) : null;
+            }),
+            finalScore: row.totalScore,
+            late: row.late,
+          };
+        }
+        // 어순/순서/문장 배열은 차수 없이 세트를 끝까지 풀면 점수 1개가 남는다.
+        const completion = completionsByType[key].find(
+          (c) => c.profile_id === student.id && c.set_id === set.id,
+        );
+        const percent = !completion
+          ? null
+          : key === "writing"
+            ? completion.max_points
+              ? Math.round(((completion.points ?? 0) * 100) / completion.max_points)
+              : null
+            : completion.score === null
+              ? null
+              : Math.round(Number(completion.score));
+        return {
+          key: `${student.id}-${set.id}`,
+          testLabel,
+          rounds: ROUND_COLUMNS.map((_, index) => (index === 0 ? percent : null)),
+          finalScore: percent,
+          late: completion?.is_late === true,
+        };
+      });
+    });
 
   const base = `/mypage/teaching/${courseId}/results`;
-  const tabHref = (nextTab: string) => `${base}?tab=${nextTab}`;
-  const setHref = (id: string | null) =>
-    `${base}?tab=${tab}${id ? `&set=${id}` : ""}`;
-
-  let content: React.ReactNode = null;
-  let loadError: string | null = setsError?.message ?? null;
-
-  if (sets.length === 0 || students.length === 0) {
-    content = (
-      <p className="rounded-xl border border-zinc-200 bg-white px-4 py-10 text-center text-sm text-zinc-400">
-        {sets.length === 0 ? "등록된 단어장이 없습니다." : "수강생이 없습니다."}
-      </p>
-    );
-  } else if (tab === "students" && selectedSet) {
-    const [{ data: attemptRows, error: attemptError }, { data: noteRows }, { data: wordRows }] =
-      await Promise.all([
-        supabase
-          .from("vocab_test_attempts")
-          .select("profile_id, round_no, status, score, correct_count, total_count, is_late")
-          .eq("vocab_set_id", selectedSet.id)
-          .in("profile_id", studentIds)
-          .returns<ResultAttempt[]>(),
-        supabase
-          .from("vocab_wrong_notes")
-          .select("profile_id, word_id, wrong_count, status, return_count, vocab_set_id")
-          .eq("vocab_set_id", selectedSet.id)
-          .in("profile_id", studentIds)
-          .returns<NoteRow[]>(),
-        supabase
-          .from("vocab_words")
-          .select("id, word, meaning")
-          .eq("vocab_set_id", selectedSet.id),
-      ]);
-    loadError = loadError ?? attemptError?.message ?? null;
-
-    const rows = buildStudentResults(students, attemptRows ?? []);
-    const summary = summarizeResults(rows);
-    const wordById = new Map((wordRows ?? []).map((w) => [w.id as string, w]));
-    const notesByStudent = new Map<string, NoteRow[]>();
-    for (const note of noteRows ?? []) {
-      const list = notesByStudent.get(note.profile_id) ?? [];
-      list.push(note);
-      notesByStudent.set(note.profile_id, list);
-    }
-
-    content = (
-      <>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            { label: "응시 완료", value: `${summary.completed}명` },
-            { label: "진행 중", value: `${summary.inProgress}명` },
-            { label: "미응시", value: `${summary.notStarted}명` },
-            {
-              label: "평균 종합 점수(1차 40% + 2차 60%)",
-              value: summary.averageTotal === null ? "-" : `${summary.averageTotal}점`,
-            },
-          ].map((item) => (
-            <div key={item.label} className="rounded-xl border border-zinc-200 bg-white p-4">
-              <p className="text-xs font-semibold text-zinc-500">{item.label}</p>
-              <p className="mt-2 text-2xl font-bold text-zinc-900">{item.value}</p>
-            </div>
-          ))}
-        </div>
-
-        <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
-          <table className="w-full min-w-[860px] text-left text-sm">
-            <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">
-              <tr>
-                <th className="px-4 py-3">학생</th>
-                <th className="w-20 px-3 py-3">1차 시험</th>
-                <th className="w-20 px-3 py-3">1차 재시험</th>
-                <th className="w-20 px-3 py-3">2차 시험</th>
-                <th className="w-20 px-3 py-3">2차 재시험</th>
-                <th className="w-20 px-3 py-3">3차 재시험</th>
-                <th className="w-24 px-4 py-3">종합</th>
-                <th className="w-24 px-4 py-3">상태</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {rows.map((row) => {
-                const studentNotes = notesByStudent.get(row.student.id) ?? [];
-                const status = STATUS_LABEL[row.status];
-                return (
-                  <tr key={row.student.id} className="align-top">
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-zinc-900">{row.student.name}</p>
-                      <p className="text-xs text-zinc-400">
-                        {[row.student.school, row.student.grade].filter(Boolean).join(" · ") ||
-                          row.student.username}
-                      </p>
-                      {studentNotes.length > 0 && (
-                        <details className="mt-2">
-                          <summary className="cursor-pointer text-xs font-semibold text-brand-dark">
-                            틀린 단어 {studentNotes.length}개
-                          </summary>
-                          <ul className="mt-2 flex flex-col gap-1 text-xs text-zinc-600">
-                            {studentNotes
-                              .sort((a, b) => b.wrong_count - a.wrong_count)
-                              .map((note) => {
-                                const word = wordById.get(note.word_id);
-                                return (
-                                  <li key={note.word_id} className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-semibold text-zinc-900">
-                                      {word?.word ?? "(삭제된 단어)"}
-                                    </span>
-                                    <span className="text-zinc-400">{word?.meaning}</span>
-                                    <span className="rounded bg-zinc-100 px-1.5 py-0.5">
-                                      {note.wrong_count}번 틀림
-                                    </span>
-                                    <span
-                                      className={
-                                        "rounded px-1.5 py-0.5 " +
-                                        (note.status === "graduated"
-                                          ? "bg-brand-light text-brand-dark"
-                                          : "bg-amber-100 text-amber-700")
-                                      }
-                                    >
-                                      {note.status === "graduated" ? "마스터" : "남음"}
-                                    </span>
-                                  </li>
-                                );
-                              })}
-                          </ul>
-                        </details>
-                      )}
-                    </td>
-                    {[1, 2, 3, 4, 5].map((roundNo) => (
-                      <td key={roundNo} className="px-3 py-3 text-zinc-700">
-                        {formatScore(row.rounds[roundNo]?.score)}
-                      </td>
-                    ))}
-                    <td className="px-4 py-3 font-semibold text-zinc-900">
-                      {row.totalScore === null ? "-" : `${row.totalScore}점`}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${status.className}`}>
-                        {status.label}
-                      </span>
-                      {row.late && (
-                        <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-1 text-[11px] font-semibold text-amber-700">
-                          지각 응시
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </>
-    );
-  } else {
-    const scopeSetIds = selectedSet ? [selectedSet.id] : sets.map((s) => s.id);
-    const { data: noteRows, error: noteError } = await supabase
-      .from("vocab_wrong_notes")
-      .select("profile_id, word_id, wrong_count, status, return_count, vocab_set_id")
-      .in("vocab_set_id", scopeSetIds)
-      .in("profile_id", studentIds)
-      .returns<NoteRow[]>();
-    loadError = loadError ?? noteError?.message ?? null;
-
-    const notes = noteRows ?? [];
-    const wordStats = buildWordStats(notes).slice(0, 20);
-    const studentRows = buildStudentWrongSummary(students, notes);
-    const reviewNeededCount = studentRows.filter((r) => r.needsReview).length;
-
-    const { data: wordRows } = wordStats.length
-      ? await supabase
-          .from("vocab_words")
-          .select("id, word, meaning")
-          .in(
-            "id",
-            wordStats.map((s) => s.wordId),
-          )
-      : { data: [] as { id: string; word: string; meaning: string }[] };
-    const wordById = new Map((wordRows ?? []).map((w) => [w.id as string, w]));
-
-    content = (
-      <>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="rounded-xl border border-zinc-200 bg-white">
-            <div className="border-b border-zinc-100 px-5 py-4">
-              <h2 className="text-lg font-bold text-zinc-900">반에서 많이 틀린 단어</h2>
-              <p className="mt-0.5 text-xs text-zinc-500">틀린 학생이 많은 순 (상위 20개)</p>
-            </div>
-            {wordStats.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-zinc-400">
-                아직 틀린 단어가 없습니다.
-              </p>
-            ) : (
-              <ol className="divide-y divide-zinc-100">
-                {wordStats.map((stat, index) => {
-                  const word = wordById.get(stat.wordId);
-                  return (
-                    <li key={stat.wordId} className="flex items-center gap-3 px-5 py-3">
-                      <span className="w-6 text-sm font-bold text-zinc-300">{index + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-zinc-900">{word?.word ?? "(삭제된 단어)"}</p>
-                        <p className="truncate text-xs text-zinc-400">{word?.meaning}</p>
-                      </div>
-                      <div className="text-right text-xs text-zinc-500">
-                        <p>
-                          <span className="font-bold text-zinc-900">{stat.wrongStudents}명</span> 틀림
-                        </p>
-                        <p>
-                          남음 {stat.activeStudents}명 · 총 {stat.totalWrong}번
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
-
-          <section className="rounded-xl border border-zinc-200 bg-white">
-            <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4">
-              <div>
-                <h2 className="text-lg font-bold text-zinc-900">학생별 남은 오답</h2>
-                <p className="mt-0.5 text-xs text-zinc-500">
-                  남은 오답 {REVIEW_NEEDED_THRESHOLD}개 이상은 점검 필요
-                </p>
-              </div>
-              {reviewNeededCount > 0 && (
-                <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-600">
-                  점검 필요 {reviewNeededCount}명
-                </span>
-              )}
-            </div>
-            <table className="w-full text-left text-sm">
-              <thead className="text-xs font-semibold text-zinc-500">
-                <tr>
-                  <th className="px-5 py-2">학생</th>
-                  <th className="w-16 px-2 py-2 text-right">남음</th>
-                  <th className="w-16 px-2 py-2 text-right">마스터</th>
-                  <th className="w-16 px-5 py-2 text-right">복귀</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {studentRows.map((row) => (
-                  <tr key={row.student.id}>
-                    <td className="px-5 py-2.5">
-                      <span className="font-medium text-zinc-900">{row.student.name}</span>
-                      {row.needsReview && (
-                        <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-600">
-                          점검 필요
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2.5 text-right font-semibold text-zinc-900">{row.active}</td>
-                    <td className="px-2 py-2.5 text-right text-zinc-600">{row.mastered}</td>
-                    <td className="px-5 py-2.5 text-right text-zinc-600">{row.returned}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        </div>
-      </>
-    );
-  }
+  const weekHref = (value: string) => `${base}?week=${value}`;
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 sm:px-6 sm:py-12">
@@ -382,9 +313,6 @@ export default async function Page({
           ← {course.title}
         </Link>
         <h1 className="mt-3 text-2xl font-bold text-zinc-900 sm:text-3xl">학습 결과</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          수강생의 단어 테스트 점수와 반 오답 현황입니다(조회 전용).
-        </p>
       </div>
 
       {loadError && (
@@ -394,61 +322,88 @@ export default async function Page({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {[
-          { key: "students", label: "학생별 결과" },
-          { key: "wrong", label: "반 오답 현황" },
-        ].map((item) => (
-          <Link
-            key={item.key}
-            href={tabHref(item.key)}
-            className={
-              "rounded-full px-4 py-2 text-sm font-semibold " +
-              (tab === item.key
-                ? "bg-brand text-white"
-                : "border border-zinc-200 bg-white text-zinc-600 hover:border-brand")
-            }
-          >
-            {item.label}
+        {weekOptions.map((w) => (
+          <Link key={w} href={weekHref(String(w))} className={chipClass(week === w)}>
+            {w}주차
           </Link>
         ))}
+        {hasUnassigned && (
+          <Link href={weekHref("none")} className={chipClass(week === null)}>
+            주차 미지정
+          </Link>
+        )}
       </div>
 
-      {sets.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-zinc-500">단어장</span>
-          {tab === "wrong" && (
-            <Link
-              href={setHref(null)}
-              className={
-                "rounded-full px-3 py-1.5 text-xs font-semibold " +
-                (!selectedSet
-                  ? "bg-zinc-800 text-white"
-                  : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400")
-              }
-            >
-              전체
-            </Link>
-          )}
-          {sets.map((set) => (
-            <Link
-              key={set.id}
-              href={setHref(set.id)}
-              className={
-                "rounded-full px-3 py-1.5 text-xs font-semibold " +
-                (selectedSet?.id === set.id
-                  ? "bg-zinc-800 text-white"
-                  : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400")
-              }
-            >
-              {set.week ? `${set.week}주차 · ` : ""}
-              {set.title}
-              {set.is_hidden ? " (비공개)" : ""}
-            </Link>
-          ))}
+      {students.length === 0 ? (
+        <p className="rounded-xl border border-zinc-200 bg-white px-4 py-10 text-center text-sm text-zinc-400">
+          수강생이 없습니다.
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+          <table className="w-full min-w-[820px] table-fixed border-collapse text-left text-sm">
+            <colgroup>
+              <col className="w-[110px]" />
+              <col />
+              {ROUND_COLUMNS.map((col) => (
+                <col key={col.roundNo} className="w-[96px]" />
+              ))}
+              <col className="w-[110px]" />
+            </colgroup>
+            <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">
+              <tr>
+                <th className="border-b border-r border-zinc-200 px-4 py-3">이름</th>
+                <th className="border-b border-r border-zinc-200 px-3 py-3">시험</th>
+                {ROUND_COLUMNS.map((col) => (
+                  <th key={col.roundNo} className="border-b border-r border-zinc-200 px-3 py-3 text-center">
+                    {col.label}
+                  </th>
+                ))}
+                <th className="border-b border-zinc-200 px-3 py-3 text-center">최종 점수</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((student) => {
+                const lines = linesFor(student);
+                return (
+                  <Fragment key={student.id}>
+                    {lines.map((line, index) => (
+                      <tr
+                        key={line.key}
+                        className={index === lines.length - 1 ? "border-b-2 border-zinc-200" : "border-b border-zinc-100"}
+                      >
+                        {index === 0 && (
+                          <td
+                            rowSpan={lines.length}
+                            className="border-r border-zinc-200 px-4 py-3 align-middle"
+                          >
+                            <p className="font-medium text-zinc-900">{student.name}</p>
+                          </td>
+                        )}
+                        <td className="truncate border-r border-zinc-100 px-3 py-2 text-zinc-700">
+                          {line.testLabel}
+                        </td>
+                        {line.rounds.map((score, i) => (
+                          <td key={i} className="border-r border-zinc-100 px-3 py-2 text-center text-zinc-700">
+                            {formatScore(score)}
+                          </td>
+                        ))}
+                        <td className="px-3 py-2 text-center font-semibold text-zinc-900">
+                          {formatScore(line.finalScore)}
+                          {line.late && (
+                            <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                              지각
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
-
-      {content}
     </div>
   );
 }

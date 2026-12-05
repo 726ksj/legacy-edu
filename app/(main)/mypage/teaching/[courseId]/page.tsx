@@ -158,16 +158,6 @@ export default async function Page({
         </p>
       )}
 
-      <Link
-        href={`/mypage/teaching/${courseId}/students`}
-        className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 hover:border-brand"
-      >
-        <h2 className="text-lg font-bold text-zinc-900">수강생 관리</h2>
-        <span className="shrink-0 text-sm font-semibold text-brand-dark">
-          보러 가기 →
-        </span>
-      </Link>
-
       <div className="flex flex-col gap-6">
         {!totalWeeks && (
           <section>
@@ -180,9 +170,6 @@ export default async function Page({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-5 py-4">
               <div>
                 <h2 className="text-lg font-bold text-zinc-900">주차별 학습</h2>
-                <p className="mt-0.5 text-xs text-zinc-500">
-                  영상과 단어장이 모두 등록되면 준비 완료로 표시됩니다.
-                </p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="h-2 w-24 overflow-hidden rounded-full bg-zinc-100">
@@ -297,14 +284,21 @@ export default async function Page({
         )}
 
         <Link
+          href={`/mypage/teaching/${courseId}/students`}
+          className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 hover:border-brand"
+        >
+          <h2 className="text-lg font-bold text-zinc-900">수강생 관리</h2>
+          <span className="shrink-0 text-sm font-semibold text-brand-dark">
+            보러 가기 →
+          </span>
+        </Link>
+
+        <Link
           href={`/mypage/teaching/${courseId}/results`}
           className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200 bg-white px-5 py-4 hover:border-brand"
         >
           <div>
             <h2 className="text-lg font-bold text-zinc-900">학습 결과</h2>
-            <p className="mt-0.5 text-sm text-zinc-500">
-              학생별 단어 테스트 점수와 반 오답 현황을 확인합니다.
-            </p>
           </div>
           <span className="shrink-0 text-sm font-semibold text-brand-dark">
             보러 가기 →
@@ -314,10 +308,6 @@ export default async function Page({
         <section className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-5 sm:p-6">
           <div>
             <h2 className="text-lg font-bold text-zinc-900">공지사항 관리</h2>
-            <p className="mt-1 text-sm text-zinc-500">
-              이 강좌를 수강 중인 학생들의 &quot;나의 강의실&quot; 화면에만
-              보이는 공지입니다.
-            </p>
           </div>
 
           <CourseNoticeForm courseId={courseId} />
