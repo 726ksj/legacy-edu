@@ -226,34 +226,22 @@ export default function UploadGrammarSetForm({
                 {errorCount > 0 ? `오류 ${errorCount}건` : "오류 없음"}
               </span>
             </p>
-            {errorCount === 0 && (
-              <button
-                type="button"
-                onClick={register}
-                disabled={!canRegister || isRegistering}
-                className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
-              >
-                {isRegistering ? "등록 중..." : `${rows.length}개 문제 등록`}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={register}
+              disabled={!canRegister || isRegistering}
+              className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-brand disabled:opacity-50"
+            >
+              {isRegistering ? "등록 중..." : `${rows.length}개 문제 등록`}
+            </button>
           </div>
 
-          <p className="text-xs text-zinc-500">
-            칸을 눌러 내용을 바로 고칠 수 있습니다. 정답이 문장에 여러 번 나오면 빈칸으로 만들
-            곳을 [대괄호]로 감싸세요.
-          </p>
-          {errorCount > 0 ? (
-            <p className="text-sm text-red-500">
-              오류가 있는 행을 표에서 고치거나 삭제하면 등록할 수 있습니다.
+          {errorCount === 0 && !canRegister && (
+            <p className="text-xs text-zinc-500">
+              {rows.length === 0
+                ? "등록할 문제가 없습니다. 행을 추가하세요."
+                : "주차와 어법 선택 세트 제목을 입력하면 등록할 수 있습니다."}
             </p>
-          ) : (
-            !canRegister && (
-              <p className="text-xs text-zinc-500">
-                {rows.length === 0
-                  ? "등록할 문제가 없습니다. 행을 추가하세요."
-                  : "주차와 어법 선택 세트 제목을 입력하면 등록할 수 있습니다."}
-              </p>
-            )
           )}
           {registerError && <p className="text-sm font-medium text-red-500">{registerError}</p>}
 
