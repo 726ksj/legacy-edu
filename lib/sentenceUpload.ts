@@ -5,6 +5,8 @@
 // B열부터 한 칸에 한 문장씩(1번째, 2번째, …) 입력한다. 학생에게는 서버가 문장을
 // 섞어 (A)(B)(C)…로 보여 주고 순서를 맞히게 한다.
 
+import { languageError } from "./textChecks";
+
 export const MAX_SENTENCE_QUESTIONS = 20;
 export const MIN_SENTENCES = 3;
 export const MAX_SENTENCES = 10;
@@ -64,6 +66,17 @@ export function annotateSentenceRows(rows: SentenceRowInput[]): SentencePreviewR
     // 미리보기 표에서 한 줄에 한 문장씩 고치면 칸 수가 최대를 넘을 수 있다.
     if (input.cells.slice(MAX_SENTENCES).some((cell) => normalize(cell))) {
       row.error = `이어지는 문장은 ${MAX_SENTENCES}개까지 넣을 수 있습니다.`;
+      return row;
+    }
+    const language = languageError(
+      [
+        [INTRO_HEADER, intro],
+        ...sentences.map((s, i): [string, string] => [sentenceHeader(i + 1), s]),
+      ],
+      [],
+    );
+    if (language) {
+      row.error = language;
       return row;
     }
     const gap = sentences.findIndex((s) => !s);

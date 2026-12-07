@@ -1,6 +1,8 @@
 // 어순 배열 문장 엑셀 업로드의 헤더/행 검증. ExcelJS와 무관한 순수 함수로 두어
 // 서버 액션(미리보기·등록)과 단위 테스트가 같은 규칙을 쓴다.
 
+import { languageError } from "./textChecks";
+
 export const REQUIRED_WRITING_HEADERS = ["영어 문장", "뜻"] as const;
 // 이전 양식의 열 제목. 이 제목으로 만든 파일도 올릴 수 있게 현재 제목으로 바꿔 읽는다.
 const LEGACY_HEADER_ALIASES: Record<string, string> = { "우리말": "뜻" };
@@ -65,6 +67,11 @@ export function annotateWritingRows(rows: WritingRowInput[]): WritingPreviewRow[
     const missing = [!english && "영어 문장", !korean && "뜻"].filter(Boolean);
     if (missing.length > 0) {
       row.error = `${missing.join(", ")}이(가) 비어 있습니다.`;
+      return row;
+    }
+    const language = languageError([["영어 문장", english]], [["뜻", korean]]);
+    if (language) {
+      row.error = language;
       return row;
     }
 

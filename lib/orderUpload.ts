@@ -5,6 +5,8 @@
 // 순서대로 B·C·D열(1번째·2번째·3번째)에 입력한다. 학생에게는 서버가 세 덩어리를
 // 섞어 (A)(B)(C)로 보여 주고, 보기도 서버가 만든다.
 
+import { languageError } from "./textChecks";
+
 export const ORDER_HEADERS = ["첫 문장", "1번째", "2번째", "3번째"] as const;
 export const MAX_ORDER_QUESTIONS = 20;
 
@@ -52,6 +54,19 @@ export function annotateOrderRows(rows: OrderRowInput[]): OrderPreviewRow[] {
     ].filter(Boolean);
     if (missing.length > 0) {
       row.error = `${missing.join(", ")}이(가) 비어 있습니다.`;
+      return row;
+    }
+    const language = languageError(
+      [
+        ["첫 문장", row.intro],
+        ["1번째", row.part1],
+        ["2번째", row.part2],
+        ["3번째", row.part3],
+      ],
+      [],
+    );
+    if (language) {
+      row.error = language;
       return row;
     }
 

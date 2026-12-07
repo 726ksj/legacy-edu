@@ -6,6 +6,8 @@
 // 빈칸 자리는 문장 안에서 정답 표현을 찾아 정한다. 같은 표현이 문장에 여러 번 나오면
 // 빈칸으로 만들 곳을 [대괄호]로 감싸 표시한다(예: That is not to [say] they were untrained.).
 
+import { languageError } from "./textChecks";
+
 export const GRAMMAR_HEADERS = ["영어 문장", "정답", "다른 보기", "해설"] as const;
 export const REQUIRED_GRAMMAR_HEADERS = ["영어 문장", "정답", "다른 보기"] as const;
 export const MAX_GRAMMAR_QUESTIONS = 30;
@@ -93,6 +95,17 @@ export function annotateGrammarRows(rows: GrammarRowInput[]): GrammarPreviewRow[
     ].filter(Boolean);
     if (missing.length > 0) {
       return { ...base, error: `${missing.join(", ")}이(가) 비어 있습니다.` };
+    }
+    const language = languageError(
+      [
+        ["영어 문장", base.sentence],
+        ["정답", base.answer],
+        ["다른 보기", base.distractor],
+      ],
+      [],
+    );
+    if (language) {
+      return { ...base, error: language };
     }
     if (base.answer.toLowerCase() === base.distractor.toLowerCase()) {
       return { ...base, error: "정답과 다른 보기가 같습니다." };
