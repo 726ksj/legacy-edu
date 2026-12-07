@@ -1,10 +1,10 @@
 // 어법 선택 엑셀 업로드의 헤더/행 검증. ExcelJS와 무관한 순수 함수로 두어
 // 서버 액션(미리보기·등록)과 단위 테스트가 같은 규칙을 쓴다.
 //
-// 한 행이 한 문제다: "영어 문장"에 정답 표현이 들어간 원문을, "정답"에 빈칸이 될 표현을,
-// "다른 보기"에 함께 보여 줄 틀린 표현을, "해설"에 풀이 후 보여 줄 설명을 입력한다.
-// 빈칸 자리는 문장 안에서 정답 표현을 찾아 정한다. 같은 표현이 문장에 여러 번 나오면
-// 빈칸으로 만들 곳을 [대괄호]로 감싸 표시한다(예: That is not to [say] they were untrained.).
+// 한 행이 한 문제다: "영어 문장"에 정답 자리를 [대괄호]로 감싼 원문을, "정답"에 빈칸이 될
+// 표현을, "다른 보기"에 함께 보여 줄 틀린 표현을, "해설"에 풀이 후 보여 줄 설명을 입력한다.
+// 정답과 같은 표현이 문장에 여러 번 나올 수 있어서 빈칸 자리는 대괄호로만 정한다
+// (예: That is not to [say] they were untrained.). 대괄호는 저장할 때 지운다.
 
 import { languageError } from "./textChecks";
 
@@ -29,50 +29,43 @@ export interface GrammarPreviewRow extends GrammarRowInput {
 
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 export function findMissingGrammarHeaders(headers: string[]): string[] {
   const present = new Set(headers.map((h) => h.trim()));
   return REQUIRED_GRAMMAR_HEADERS.filter((header) => !present.has(header));
 }
 
-// 문장에서 빈칸 자리를 찾는다. 대괄호 표시가 있으면 그 자리, 없으면 정답 표현이
-// 단어 단위로 딱 한 번 나오는 자리.
+// 문장에서 빈칸 자리를 찾는다. 정답과 같은 표현이 문장에 여러 번 나올 수 있으므로
+// 빈칸이 될 자리는 반드시 [대괄호]로 표시해야 한다(한 문장에 한 곳).
 export function locateBlank(
   rawSentence: string,
   answer: string,
 ): { sentence: string; start: number; end: number } | { error: string } {
-  const bracket = rawSentence.match(/\[([^\]]+)\]/g);
-  if (bracket) {
-    if (bracket.length > 1) {
-      return { error: "[대괄호]는 한 문장에 한 곳만 표시할 수 있습니다." };
-    }
-    const start = rawSentence.indexOf("[");
-    const close = rawSentence.indexOf("]");
-    const inner = normalize(rawSentence.slice(start + 1, close));
-    if (inner !== answer) {
-      return { error: `[대괄호] 안의 표현(${inner})이 정답과 다릅니다.` };
-    }
-    const sentence = rawSentence.slice(0, start) + inner + rawSentence.slice(close + 1);
-    return { sentence, start, end: start + inner.length };
+  const marks = rawSentence.match(/\[[^\]]*\]/g) ?? [];
+  if (marks.length === 0) {
+    return { error: "영어 문장에서 정답 자리를 [대괄호]로 감싸주세요." };
   }
-
-  const pattern = new RegExp(`(?<![A-Za-z0-9'])${escapeRegExp(answer)}(?![A-Za-z0-9'])`, "g");
-  const matches = [...rawSentence.matchAll(pattern)];
-  if (matches.length === 0) {
-    return { error: "영어 문장 안에 정답 표현이 없습니다." };
+  if (marks.length > 1) {
+    return { error: "[대괄호]는 한 문장에 한 곳만 표시할 수 있습니다." };
   }
-  if (matches.length > 1) {
-    return { error: "정답 표현이 문장에 여러 번 나옵니다. 빈칸으로 만들 곳을 [대괄호]로 감싸주세요." };
+  const mark = marks[0]!;
+  const start = rawSentence.indexOf(mark);
+  const close = start + mark.length - 1;
+  const rest = rawSentence.slice(0, start) + rawSentence.slice(close + 1);
+  if (/[[\]]/.test(rest)) {
+    return { error: "영어 문장의 [대괄호] 짝이 맞지 않습니다." };
   }
-  const start = matches[0].index ?? 0;
-  return { sentence: rawSentence, start, end: start + answer.length };
+  const inner = normalize(rawSentence.slice(start + 1, close));
+  if (inner !== answer) {
+    return { error: `[대괄호] 안의 표현(${inner || "빈칸"})이 정답과 다릅니다.` };
+  }
+  const sentence = rawSentence.slice(0, start) + inner + rawSentence.slice(close + 1);
+  return { sentence, start, end: start + inner.length };
 }
 
 // 행별 검증과 공백 정리.
 //  - 영어 문장, 정답, 다른 보기는 필수(해설은 선택)
 //  - 정답과 다른 보기는 달라야 한다
-//  - 정답 표현이 문장 안에서 한 자리로 정해져야 한다
+//  - 영어 문장에서 정답 자리를 [대괄호]로 한 곳만 표시해야 하고, 그 안은 정답과 같아야 한다
 //  - 같은 문장은 한 번만
 export function annotateGrammarRows(rows: GrammarRowInput[]): GrammarPreviewRow[] {
   const seen = new Map<string, number>();
@@ -137,8 +130,7 @@ export function countGrammarErrors(rows: GrammarPreviewRow[]): number {
   return rows.filter((row) => row.error).length;
 }
 
-// 미리보기 행을 다시 고칠 수 있는 입력값으로 되돌린다. 정답 표현이 문장에 여러 번 나와
-// [대괄호]로 빈칸 자리를 정했던 행은 그 자리에 대괄호를 다시 씌운다.
+// 미리보기 행을 다시 고칠 수 있는 입력값으로 되돌린다. 빈칸 자리에 [대괄호]를 다시 씌운다.
 export function grammarInputFromPreview(row: GrammarPreviewRow): GrammarRowInput {
   const base: GrammarRowInput = {
     row: row.row,
@@ -147,9 +139,8 @@ export function grammarInputFromPreview(row: GrammarPreviewRow): GrammarRowInput
     distractor: row.distractor,
     explanation: row.explanation,
   };
+  // 빈칸 자리를 찾기 전에 오류가 난 행은 입력한 문장(대괄호 포함)을 그대로 둔다.
   if (row.blankEnd <= row.blankStart) return base;
-  const plain = locateBlank(row.sentence, row.answer);
-  if (!("error" in plain) && plain.start === row.blankStart) return base;
   return {
     ...base,
     sentence:

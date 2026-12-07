@@ -29,7 +29,7 @@ const COLUMNS: PreviewColumn<Field>[] = [
     key: "sentence",
     label: "영어 문장",
     multiline: true,
-    placeholder: "정답 표현이 들어간 문장",
+    placeholder: "정답 자리를 [대괄호]로 감싼 문장",
   },
   { key: "answer", label: "정답", width: "w-32" },
   { key: "distractor", label: "다른 보기", width: "w-32" },

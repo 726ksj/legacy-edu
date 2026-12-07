@@ -21,9 +21,9 @@ export async function GET() {
   }));
   sheet.getRow(1).font = { bold: true };
   // 첫 열 제목에 메모로 입력 방법을 안내한다(셀 값이 아니라 업로드 읽기에는 영향이 없다).
-  sheet.getCell("A1").note = `한 파일에는 최대 ${MAX_GRAMMAR_QUESTIONS}문제까지 올릴 수 있습니다. 영어 문장에는 정답 표현이 들어간 원문을 입력하세요. 정답 표현이 문장에 여러 번 나오면 빈칸으로 만들 곳을 [대괄호]로 감싸주세요. 해설은 비워도 됩니다.`;
+  sheet.getCell("A1").note = `한 파일에는 최대 ${MAX_GRAMMAR_QUESTIONS}문제까지 올릴 수 있습니다. 영어 문장에는 정답 표현이 들어간 원문을 입력하고, 빈칸이 될 정답 자리를 반드시 [대괄호]로 감싸주세요(예: That is not to [say] they were untrained.). 대괄호 안은 정답 칸과 같아야 합니다. 해설은 비워도 됩니다.`;
 
-  sheet.addRow(["That is not to say they were untrained.", "say", "saying", "to부정사 뒤 동사원형"]);
+  sheet.addRow(["That is not to [say] they were untrained.", "say", "saying", "to부정사 뒤 동사원형"]);
   sheet.addRow([
     "The number of students who [are] absent has increased.",
     "are",
