@@ -55,6 +55,7 @@ export default async function Page({
     { data: writingRows, error: writingError },
     { data: orderRows, error: orderError },
     { data: sentenceRows, error: sentenceError },
+    { data: grammarRows, error: grammarError },
     { data: courseNotices, error: noticeError },
   ] = await Promise.all([
     supabase.from("lessons").select("week").eq("course_id", courseId),
@@ -66,6 +67,7 @@ export default async function Page({
     supabase.from("writing_sets").select("week").eq("course_id", courseId),
     supabase.from("order_sets").select("week").eq("course_id", courseId),
     supabase.from("sentence_sets").select("week").eq("course_id", courseId),
+    supabase.from("grammar_sets").select("week").eq("course_id", courseId),
     supabase
       .from("course_notices")
       .select("id, title, content, created_at")
@@ -80,6 +82,7 @@ export default async function Page({
     writingError ??
     orderError ??
     sentenceError ??
+    grammarError ??
     noticeError;
 
   // 주차(null = 미지정)별 영상/단어장 개수.
@@ -106,12 +109,14 @@ export default async function Page({
   const writingCount = countByWeek(writingRows);
   const orderCount = countByWeek(orderRows);
   const sentenceCount = countByWeek(sentenceRows);
+  const grammarCount = countByWeek(grammarRows);
   const unassignedTotal =
     (lessonCount.get(null) ?? 0) +
     (vocabCount.get(null) ?? 0) +
     (writingCount.get(null) ?? 0) +
     (orderCount.get(null) ?? 0) +
-    (sentenceCount.get(null) ?? 0);
+    (sentenceCount.get(null) ?? 0) +
+    (grammarCount.get(null) ?? 0);
 
   // null이면 주차 구성을 쓰지 않는 강좌: 영상 목록 + 공지만 보여 준다.
   const totalWeeks = course.total_weeks as number | null;
@@ -211,6 +216,7 @@ export default async function Page({
                   { label: "어순 배열", count: writingCount.get(week) ?? 0 },
                   { label: "순서 배열", count: orderCount.get(week) ?? 0 },
                   { label: "문장 배열", count: sentenceCount.get(week) ?? 0 },
+                { label: "어법 선택", count: grammarCount.get(week) ?? 0 },
                 ];
                 const isCurrent = thisWeek === week;
                 const isPast = thisWeek !== null && week < thisWeek;

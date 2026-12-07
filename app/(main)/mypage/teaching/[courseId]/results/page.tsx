@@ -12,13 +12,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
-type TestType = "vocab" | "writing" | "order" | "sentence";
+type TestType = "vocab" | "writing" | "order" | "sentence" | "grammar";
+type ArrangeType = Exclude<TestType, "vocab">;
+const ARRANGE_TYPES: ArrangeType[] = ["writing", "order", "sentence", "grammar"];
 
 const TEST_TYPES: { key: TestType; label: string }[] = [
   { key: "vocab", label: "단어(VOCA)" },
   { key: "writing", label: "어순 배열" },
   { key: "order", label: "순서 배열" },
   { key: "sentence", label: "문장 배열" },
+  { key: "grammar", label: "어법 선택" },
 ];
 
 interface SetRow {
@@ -40,31 +43,20 @@ interface VocabAttemptRow extends ResultAttempt {
   vocab_set_id: string;
 }
 
-interface CompletionRow {
+// 어순/순서/문장 배열·어법 선택의 끝낸 회차 점수(staff_round_scores).
+interface RoundScoreRow {
   profile_id: string;
   set_id: string;
-  is_late: boolean | null;
+  round_no: number;
   score: number | null;
-  points: number | null;
-  max_points: number | null;
+  is_late: boolean;
 }
 
 const SET_TABLE = {
   writing: "writing_sets",
   order: "order_sets",
   sentence: "sentence_sets",
-} as const;
-
-const COMPLETION_TABLE = {
-  writing: "writing_set_completions",
-  order: "order_set_completions",
-  sentence: "sentence_set_completions",
-} as const;
-
-const SET_ID_COLUMN = {
-  writing: "writing_set_id",
-  order: "order_set_id",
-  sentence: "sentence_set_id",
+  grammar: "grammar_sets",
 } as const;
 
 const ROUND_COLUMNS = [
@@ -124,7 +116,7 @@ export default async function Page({
     notFound();
   }
 
-  const [vocabAssignments, writingSets, orderSets, sentenceSets, { data: enrollmentRows }] =
+  const [vocabAssignments, writingSets, orderSets, sentenceSets, grammarSets, { data: enrollmentRows }] =
     await Promise.all([
       supabase
         .from("vocab_assignments")
@@ -134,6 +126,7 @@ export default async function Page({
       supabase.from(SET_TABLE.writing).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
       supabase.from(SET_TABLE.order).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
       supabase.from(SET_TABLE.sentence).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
+      supabase.from(SET_TABLE.grammar).select("id, title, week, created_at").eq("course_id", courseId).returns<SetRow[]>(),
       supabase
         .from("enrollments")
         .select("profiles(id, name, username, school, grade)")
@@ -146,6 +139,7 @@ export default async function Page({
     writingSets.error?.message ??
     orderSets.error?.message ??
     sentenceSets.error?.message ??
+    grammarSets.error?.message ??
     null;
 
   const byCreated = (a: SetRow, b: SetRow) => a.created_at.localeCompare(b.created_at);
@@ -157,6 +151,7 @@ export default async function Page({
     writing: (writingSets.data ?? []).sort(byCreated),
     order: (orderSets.data ?? []).sort(byCreated),
     sentence: (sentenceSets.data ?? []).sort(byCreated),
+    grammar: (grammarSets.data ?? []).sort(byCreated),
   };
 
   const students = (enrollmentRows ?? [])
@@ -191,58 +186,45 @@ export default async function Page({
     writing: setsByType.writing.filter((s) => s.week === week),
     order: setsByType.order.filter((s) => s.week === week),
     sentence: setsByType.sentence.filter((s) => s.week === week),
+    grammar: setsByType.grammar.filter((s) => s.week === week),
   };
 
   // 선택한 주차의 모든 시험 결과를 한 번에 가져온다.
   const vocabSetIds = weekSets.vocab.map((s) => s.id);
-  const [vocabAttempts, ...completionResults] = students.length === 0
-    ? [{ data: [] as VocabAttemptRow[], error: null }, ...(["writing", "order", "sentence"] as const).map(() => ({ data: [] as CompletionRow[], error: null }))]
-    : await Promise.all([
-        vocabSetIds.length > 0
-          ? supabase
-              .from("vocab_test_attempts")
-              .select("profile_id, vocab_set_id, round_no, status, score, correct_count, total_count, is_late")
-              .in("vocab_set_id", vocabSetIds)
-              .in("profile_id", studentIds)
-              .returns<VocabAttemptRow[]>()
-          : Promise.resolve({ data: [] as VocabAttemptRow[], error: null }),
-        ...(["writing", "order", "sentence"] as const).map(async (type) => {
-          const ids = weekSets[type].map((s) => s.id);
-          if (ids.length === 0) return { data: [] as CompletionRow[], error: null };
-          const columns =
-            type === "writing"
-              ? `profile_id, ${SET_ID_COLUMN[type]}, points, max_points`
-              : `profile_id, ${SET_ID_COLUMN[type]}, is_late, score`;
-          const { data, error } = await supabase
-            .from(COMPLETION_TABLE[type])
-            .select(columns)
-            .in(SET_ID_COLUMN[type], ids)
-            .in("profile_id", studentIds)
-            .returns<Record<string, unknown>[]>();
-          return {
-            data: (data ?? []).map((row) => ({
-              profile_id: row.profile_id as string,
-              set_id: row[SET_ID_COLUMN[type]] as string,
-              is_late: (row.is_late as boolean | undefined) ?? null,
-              score: (row.score as number | null | undefined) ?? null,
-              points: (row.points as number | null | undefined) ?? null,
-              max_points: (row.max_points as number | null | undefined) ?? null,
-            })) as CompletionRow[],
-            error,
-          };
-        }),
-      ]);
+  const [vocabAttempts, ...roundResults] = await Promise.all([
+    vocabSetIds.length > 0 && studentIds.length > 0
+      ? supabase
+          .from("vocab_test_attempts")
+          .select("profile_id, vocab_set_id, round_no, status, score, correct_count, total_count, is_late")
+          .in("vocab_set_id", vocabSetIds)
+          .in("profile_id", studentIds)
+          .returns<VocabAttemptRow[]>()
+      : Promise.resolve({ data: [] as VocabAttemptRow[], error: null }),
+    ...ARRANGE_TYPES.map(async (type) => {
+      const ids = weekSets[type].map((s) => s.id);
+      if (ids.length === 0 || studentIds.length === 0) {
+        return { data: [] as RoundScoreRow[], error: null };
+      }
+      const { data, error } = await supabase.rpc("staff_round_scores", {
+        p_kind: type,
+        p_set_ids: ids,
+        p_profile_ids: studentIds,
+      });
+      return { data: (data ?? []) as RoundScoreRow[], error };
+    }),
+  ]);
   loadError =
     loadError ??
     vocabAttempts.error?.message ??
-    completionResults.find((r) => r.error)?.error?.message ??
+    roundResults.find((r) => r.error)?.error?.message ??
     null;
 
-  const completionsByType: Record<Exclude<TestType, "vocab">, CompletionRow[]> = {
-    writing: completionResults[0].data,
-    order: completionResults[1].data,
-    sentence: completionResults[2].data,
-  };
+  const roundScores = new Map<string, RoundScoreRow>();
+  for (const result of roundResults) {
+    for (const row of result.data ?? []) {
+      roundScores.set(`${row.profile_id}:${row.set_id}:${row.round_no}`, row);
+    }
+  }
 
   // 학생별로 시험 줄을 만든다(주차에 같은 종류 시험이 여러 개면 세트마다 한 줄).
   const linesFor = (student: ResultStudent): ResultLine[] =>
@@ -277,25 +259,21 @@ export default async function Page({
             late: row.late,
           };
         }
-        // 어순/순서/문장 배열은 차수 없이 세트를 끝까지 풀면 점수 1개가 남는다.
-        const completion = completionsByType[key].find(
-          (c) => c.profile_id === student.id && c.set_id === set.id,
-        );
-        const percent = !completion
-          ? null
-          : key === "writing"
-            ? completion.max_points
-              ? Math.round(((completion.points ?? 0) * 100) / completion.max_points)
-              : null
-            : completion.score === null
-              ? null
-              : Math.round(Number(completion.score));
+        // 어순/순서/문장 배열·어법 선택: 단어와 같은 회차 구조, 종합 = 1차 40% + 2차 60%.
+        const round = (roundNo: number) =>
+          roundScores.get(`${student.id}:${set.id}:${roundNo}`);
+        const first = round(1)?.score ?? null;
+        const final = round(3)?.score ?? null;
         return {
           key: `${student.id}-${set.id}`,
           testLabel,
-          rounds: ROUND_COLUMNS.map((_, index) => (index === 0 ? percent : null)),
-          finalScore: percent,
-          late: completion?.is_late === true,
+          rounds: ROUND_COLUMNS.map(({ roundNo }) => {
+            const score = round(roundNo)?.score;
+            return score === null || score === undefined ? null : Number(score);
+          }),
+          finalScore:
+            final === null ? null : Math.round(Number(first ?? 0) * 0.4 + Number(final) * 0.6),
+          late: [1, 3].some((roundNo) => round(roundNo)?.is_late === true),
         };
       });
     });

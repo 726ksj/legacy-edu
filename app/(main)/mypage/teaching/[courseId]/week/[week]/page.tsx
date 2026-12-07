@@ -8,6 +8,7 @@ import VocabSection from "@/components/teaching/VocabSection";
 import WritingSection from "@/components/teaching/WritingSection";
 import OrderSection from "@/components/teaching/OrderSection";
 import SentenceSection from "@/components/teaching/SentenceSection";
+import GrammarSection from "@/components/teaching/GrammarSection";
 import FeatureTabs from "@/components/teaching/FeatureTabs";
 
 export const dynamic = "force-dynamic";
@@ -112,10 +113,21 @@ export default async function Page({
               ),
             },
             {
-              key: "grammar",
+              key: "sentence",
               label: "문장 배열",
               content: (
                 <SentenceSection
+                  courseId={courseId}
+                  week={week}
+                  totalWeeks={totalWeeks}
+                />
+              ),
+            },
+            {
+              key: "grammar",
+              label: "어법 선택",
+              content: (
+                <GrammarSection
                   courseId={courseId}
                   week={week}
                   totalWeeks={totalWeeks}
