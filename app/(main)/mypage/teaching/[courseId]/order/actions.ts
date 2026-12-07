@@ -150,7 +150,7 @@ export async function registerOrderSet(
   const rows = annotateOrderRows(input.questions);
   if (countOrderErrors(rows) > 0) {
     return {
-      error: "오류가 있는 행이 있어 등록할 수 없습니다. 엑셀을 수정해 다시 올려주세요.",
+      error: "오류가 있는 행이 있어 등록할 수 없습니다. 표에서 오류를 고친 뒤 다시 등록해주세요.",
     };
   }
 

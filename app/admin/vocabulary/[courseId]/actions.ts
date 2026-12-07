@@ -11,6 +11,7 @@ import {
   EXAMPLE_MEANING_HEADER,
   REQUIRED_VOCAB_HEADERS,
   annotateVocabRows,
+  MAX_VOCAB_ROWS,
   countVocabErrors,
   findMissingHeaders,
   normalizeHeader,
@@ -42,7 +43,6 @@ function revalidateVocabPages(courseId: string) {
   revalidatePath(`/mypage/teaching/${courseId}`, "layout");
 }
 
-const MAX_VOCAB_ROWS = 2000;
 
 export interface VocabPreviewState {
   error?: string;
@@ -51,7 +51,7 @@ export interface VocabPreviewState {
 }
 
 // 엑셀을 읽어 DB에 쓰지 않고 행별 검증 결과만 돌려준다(미리보기). 오류가 있으면
-// 엑셀을 고쳐 다시 올리게 하고, 오류가 없을 때만 registerVocabSet으로 등록한다.
+// 미리보기 표에서 고치게 하고, 오류가 없을 때만 registerVocabSet으로 등록한다.
 export async function previewVocabSet(
   courseId: string,
   _prevState: VocabPreviewState,
@@ -156,7 +156,7 @@ export async function registerVocabSet(
 
   const rows = annotateVocabRows(input.words);
   if (countVocabErrors(rows) > 0) {
-    return { error: "오류가 있는 행이 있어 등록할 수 없습니다. 엑셀을 수정해 다시 올려주세요." };
+    return { error: "오류가 있는 행이 있어 등록할 수 없습니다. 표에서 오류를 고친 뒤 다시 등록해주세요." };
   }
 
   const supabase = createAdminClient();

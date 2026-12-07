@@ -3,6 +3,9 @@
 
 export const EXAMPLE_MEANING_HEADER = "예시 문장 뜻";
 
+// 한 번에 올릴 수 있는 단어 수.
+export const MAX_VOCAB_ROWS = 2000;
+
 export const REQUIRED_VOCAB_HEADERS = ["단어", "뜻", "예시 문장", EXAMPLE_MEANING_HEADER] as const;
 
 // "예시 문장 뜻" 열도 아래 이름 중 어느 것으로 적어도 같은 열로 취급한다.

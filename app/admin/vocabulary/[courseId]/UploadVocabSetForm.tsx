@@ -1,15 +1,46 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import {
   previewVocabSet,
   registerVocabSet,
   type VocabPreviewState,
 } from "./actions";
 import { weeksOf } from "@/lib/weeks";
-import { countVocabErrors } from "@/lib/vocabUpload";
+import {
+  annotateVocabRows,
+  countVocabErrors,
+  MAX_VOCAB_ROWS,
+  type VocabPreviewRow,
+  type VocabRowInput,
+} from "@/lib/vocabUpload";
+import EditablePreviewTable, {
+  type EditableRow,
+  type PreviewColumn,
+} from "@/components/teaching/EditablePreviewTable";
 
 const initialState: VocabPreviewState = {};
+
+type Field = "word" | "meaning" | "example" | "exampleMeaning";
+
+const COLUMNS: PreviewColumn<Field>[] = [
+  { key: "word", label: "단어", width: "w-36" },
+  { key: "meaning", label: "뜻", width: "w-40" },
+  { key: "example", label: "예시 문장", multiline: true },
+  { key: "exampleMeaning", label: "예시 문장 뜻", multiline: true },
+];
+
+const toEditRow = (row: VocabPreviewRow): EditableRow<Field> => ({
+  row: row.row,
+  values: {
+    word: row.word,
+    meaning: row.meaning,
+    example: row.example,
+    exampleMeaning: row.exampleMeaning,
+  },
+});
+
+const toInput = (row: EditableRow<Field>): VocabRowInput => ({ row: row.row, ...row.values });
 
 const INPUT_CLASS =
   "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand";
@@ -40,10 +71,19 @@ export default function UploadVocabSetForm({
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [registeredCount, setRegisteredCount] = useState<number | null>(null);
 
-  const rows = hidePreview ? undefined : state.rows;
-  const errorCount = rows ? countVocabErrors(rows) : 0;
+  // 미리보기 표에서 고친 행. 새 미리보기를 받으면 그 결과로 다시 채운다.
+  const [edits, setEdits] = useState<EditableRow<Field>[] | null>(null);
+  const [sourceRows, setSourceRows] = useState(state.rows);
+  if (state.rows !== sourceRows) {
+    setSourceRows(state.rows);
+    setEdits(state.rows ? state.rows.map(toEditRow) : null);
+  }
+
+  const rows = hidePreview ? null : edits;
+  const annotated = useMemo(() => (rows ? annotateVocabRows(rows.map(toInput)) : []), [rows]);
+  const errorCount = countVocabErrors(annotated);
   const canRegister =
-    rows !== undefined && errorCount === 0 && Boolean(week) && Boolean(title.trim());
+    rows !== null && rows.length > 0 && errorCount === 0 && Boolean(week) && Boolean(title.trim());
 
   const register = () => {
     if (!rows) return;
@@ -53,7 +93,7 @@ export default function UploadVocabSetForm({
         title,
         description: "",
         week: week ? Number(week) : null,
-        words: rows,
+        words: rows.map(toInput),
       });
       if (result.error) {
         setRegisterError(result.error);
@@ -196,15 +236,17 @@ export default function UploadVocabSetForm({
             )}
           </div>
 
+          <p className="text-xs text-zinc-500">칸을 눌러 내용을 바로 고칠 수 있습니다.</p>
           {errorCount > 0 ? (
             <p className="text-sm text-red-500">
-              오류가 있는 행이 있어 등록할 수 없습니다. 엑셀 파일을 수정한 뒤
-              다시 선택해 미리보기를 확인하세요.
+              오류가 있는 행을 표에서 고치거나 삭제하면 등록할 수 있습니다.
             </p>
           ) : (
             !canRegister && (
               <p className="text-xs text-zinc-500">
-                주차와 단어장 제목을 입력하면 등록할 수 있습니다.
+                {rows.length === 0
+                  ? "등록할 단어가 없습니다. 행을 추가하세요."
+                  : "주차와 단어장 제목을 입력하면 등록할 수 있습니다."}
               </p>
             )
           )}
@@ -212,47 +254,14 @@ export default function UploadVocabSetForm({
             <p className="text-sm font-medium text-red-500">{registerError}</p>
           )}
 
-          <div className="max-h-96 overflow-auto rounded-md border border-zinc-200">
-            <table className="w-full min-w-[800px] text-left text-sm">
-              <thead className="sticky top-0 bg-zinc-50 text-xs font-semibold text-zinc-500">
-                <tr>
-                  <th className="w-14 px-3 py-2">행</th>
-                  <th className="px-3 py-2">단어</th>
-                  <th className="px-3 py-2">뜻</th>
-                  <th className="px-3 py-2">예시 문장</th>
-                  <th className="px-3 py-2">예시 문장 뜻</th>
-                  <th className="w-48 px-3 py-2">상태</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {rows.map((row) => (
-                  <tr key={row.row} className={row.error ? "bg-red-50" : ""}>
-                    <td className="px-3 py-2 text-zinc-400">{row.row}</td>
-                    <td className="px-3 py-2 font-medium text-zinc-900">
-                      {row.word || "-"}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-700">
-                      {row.meaning || "-"}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-500">
-                      {row.example || "-"}
-                    </td>
-                    <td className="px-3 py-2 text-zinc-500">
-                      {row.exampleMeaning || "-"}
-                    </td>
-                    <td
-                      className={
-                        "px-3 py-2 text-xs font-semibold " +
-                        (row.error ? "text-red-600" : "text-brand-dark")
-                      }
-                    >
-                      {row.error ?? "정상"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <EditablePreviewTable
+            columns={COLUMNS}
+            rows={rows}
+            errors={annotated.map((row) => row.error)}
+            onChange={setEdits}
+            maxRows={MAX_VOCAB_ROWS}
+            minWidth="880px"
+          />
         </div>
       )}
     </div>

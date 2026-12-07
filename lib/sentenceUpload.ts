@@ -61,6 +61,11 @@ export function annotateSentenceRows(rows: SentenceRowInput[]): SentencePreviewR
       row.error = `${INTRO_HEADER}이(가) 비어 있습니다.`;
       return row;
     }
+    // 미리보기 표에서 한 줄에 한 문장씩 고치면 칸 수가 최대를 넘을 수 있다.
+    if (input.cells.slice(MAX_SENTENCES).some((cell) => normalize(cell))) {
+      row.error = `이어지는 문장은 ${MAX_SENTENCES}개까지 넣을 수 있습니다.`;
+      return row;
+    }
     const gap = sentences.findIndex((s) => !s);
     if (gap !== -1) {
       row.error = `${sentenceHeader(gap + 1)}가 비어 있습니다. 문장은 빈 칸 없이 이어서 입력하세요.`;

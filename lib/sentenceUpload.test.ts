@@ -70,4 +70,10 @@ describe("annotateSentenceRows", () => {
     expect(rows[1].error).toBe("2행과 같은 첫 문장입니다.");
     expect(countSentenceErrors(rows)).toBe(1);
   });
+
+  it("이어지는 문장은 최대 개수까지만", () => {
+    const many = Array.from({ length: 11 }, (_, i) => `Sentence ${i + 1}.`);
+    const [row] = annotateSentenceRows([input({ cells: many })]);
+    expect(row.error).toBe("이어지는 문장은 10개까지 넣을 수 있습니다.");
+  });
 });

@@ -1,15 +1,50 @@
 "use client";
 
-import { useActionState, useRef, useState, useTransition } from "react";
+import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import {
   previewWritingSet,
   registerWritingSet,
   type WritingPreviewState,
 } from "@/app/(main)/mypage/teaching/[courseId]/writing/actions";
 import { weeksOf } from "@/lib/weeks";
-import { CHUNK_SEPARATOR, countWritingErrors } from "@/lib/writingUpload";
+import {
+  annotateWritingRows,
+  CHUNK_SEPARATOR,
+  countWritingErrors,
+  MAX_WRITING_SENTENCES,
+  type WritingPreviewRow,
+  type WritingRowInput,
+} from "@/lib/writingUpload";
+import EditablePreviewTable, {
+  type EditableRow,
+  type PreviewColumn,
+} from "@/components/teaching/EditablePreviewTable";
 
 const initialState: WritingPreviewState = {};
+
+type Field = "english" | "korean" | "chunksText";
+
+const COLUMNS: PreviewColumn<Field>[] = [
+  { key: "english", label: "영어 문장", multiline: true },
+  { key: "korean", label: "뜻", multiline: true },
+  {
+    key: "chunksText",
+    label: "배열 단위 (/로 구분)",
+    multiline: true,
+    placeholder: "비우면 띄어쓰기마다 나눕니다",
+  },
+];
+
+const toEditRow = (row: WritingPreviewRow): EditableRow<Field> => ({
+  row: row.row,
+  values: {
+    english: row.english,
+    korean: row.korean,
+    chunksText: row.chunks.join(` ${CHUNK_SEPARATOR} `),
+  },
+});
+
+const toInput = (row: EditableRow<Field>): WritingRowInput => ({ row: row.row, ...row.values });
 
 const INPUT_CLASS =
   "rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 outline-none focus:border-brand";
@@ -37,9 +72,19 @@ export default function UploadWritingSetForm({
   const [registerError, setRegisterError] = useState<string | null>(null);
   const [registeredCount, setRegisteredCount] = useState<number | null>(null);
 
-  const rows = hidePreview ? undefined : state.rows;
-  const errorCount = rows ? countWritingErrors(rows) : 0;
-  const canRegister = rows !== undefined && errorCount === 0 && Boolean(week) && Boolean(title.trim());
+  // 미리보기 표에서 고친 행. 새 미리보기를 받으면 그 결과로 다시 채운다.
+  const [edits, setEdits] = useState<EditableRow<Field>[] | null>(null);
+  const [sourceRows, setSourceRows] = useState(state.rows);
+  if (state.rows !== sourceRows) {
+    setSourceRows(state.rows);
+    setEdits(state.rows ? state.rows.map(toEditRow) : null);
+  }
+
+  const rows = hidePreview ? null : edits;
+  const annotated = useMemo(() => (rows ? annotateWritingRows(rows.map(toInput)) : []), [rows]);
+  const errorCount = countWritingErrors(annotated);
+  const canRegister =
+    rows !== null && rows.length > 0 && errorCount === 0 && Boolean(week) && Boolean(title.trim());
 
   const register = () => {
     if (!rows) return;
@@ -48,12 +93,7 @@ export default function UploadWritingSetForm({
       const result = await registerWritingSet(courseId, {
         title,
         week: week ? Number(week) : null,
-        sentences: rows.map((row) => ({
-          row: row.row,
-          english: row.english,
-          korean: row.korean,
-          chunksText: row.chunks.join(` ${CHUNK_SEPARATOR} `),
-        })),
+        sentences: rows.map(toInput),
       });
       if (result.error) {
         setRegisterError(result.error);
@@ -193,65 +233,43 @@ export default function UploadWritingSetForm({
             )}
           </div>
 
+          <p className="text-xs text-zinc-500">칸을 눌러 내용을 바로 고칠 수 있습니다. 배열 단위는 /로 나누고, 비우면 띄어쓰기마다 나눕니다.</p>
           {errorCount > 0 ? (
             <p className="text-sm text-red-500">
-              오류가 있는 행이 있어 등록할 수 없습니다. 엑셀 파일을 수정한 뒤 다시 선택해 미리보기를
-              확인하세요.
+              오류가 있는 행을 표에서 고치거나 삭제하면 등록할 수 있습니다.
             </p>
           ) : (
             !canRegister && (
               <p className="text-xs text-zinc-500">
-                주차와 어순 배열 세트 제목을 입력하면 등록할 수 있습니다.
+                {rows.length === 0
+                  ? "등록할 문장이 없습니다. 행을 추가하세요."
+                  : "주차와 어순 배열 세트 제목을 입력하면 등록할 수 있습니다."}
               </p>
             )
           )}
           {registerError && <p className="text-sm font-medium text-red-500">{registerError}</p>}
 
-          <div className="max-h-[28rem] overflow-auto rounded-md border border-zinc-200">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="sticky top-0 bg-zinc-50 text-xs font-semibold text-zinc-500">
-                <tr>
-                  <th className="w-12 px-3 py-2">행</th>
-                  <th className="px-3 py-2">영어 문장 / 뜻</th>
-                  <th className="px-3 py-2">배열 단위</th>
-                  <th className="w-40 px-3 py-2">상태</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100">
-                {rows.map((row) => (
-                  <tr key={row.row} className={row.error ? "bg-red-50" : ""}>
-                    <td className="px-3 py-2 align-top text-zinc-400">{row.row}</td>
-                    <td className="px-3 py-2 align-top">
-                      <p className="font-medium text-zinc-900">{row.english || "-"}</p>
-                      <p className="mt-0.5 text-xs text-zinc-500">{row.korean || "-"}</p>
-                    </td>
-                    <td className="px-3 py-2 align-top">
-                      <div className="flex flex-wrap gap-1">
-                        {row.chunks.map((chunk, index) => (
-                          <span
-                            key={index}
-                            className={
-                              "rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-700"
-                            }
-                          >
-                            {chunk}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td
-                      className={
-                        "px-3 py-2 align-top text-xs font-semibold " +
-                        (row.error ? "text-red-600" : "text-brand-dark")
-                      }
-                    >
-                      {row.error ?? "정상"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <EditablePreviewTable
+            columns={COLUMNS}
+            rows={rows}
+            errors={annotated.map((row) => row.error)}
+            onChange={setEdits}
+            maxRows={MAX_WRITING_SENTENCES}
+            minWidth="880px"
+            renderBelow={(index, key) => {
+              const row = annotated[index];
+              if (key !== "chunksText" || !row || row.error) return null;
+              return (
+                <div className="flex flex-wrap gap-1 px-1.5 pt-1">
+                  {row.chunks.map((chunk, i) => (
+                    <span key={i} className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-700">
+                      {chunk}
+                    </span>
+                  ))}
+                </div>
+              );
+            }}
+          />
         </div>
       )}
     </div>
