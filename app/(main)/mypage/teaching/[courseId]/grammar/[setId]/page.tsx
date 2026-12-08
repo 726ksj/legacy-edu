@@ -24,13 +24,10 @@ interface AttemptRow {
   timed_out: boolean;
 }
 
-// 오답을 모아 볼 회차(6회차부터는 복습이라 뺀다).
+// 오답을 모아 볼 회차: 1차 시험과 2차 시험(재시험은 없고, 6회차부터는 복습이라 뺀다).
 const ROUNDS = [
   { no: 1, label: "1차 시험" },
-  { no: 2, label: "1차 재시험" },
   { no: 3, label: "2차 시험" },
-  { no: 4, label: "2차 재시험" },
-  { no: 5, label: "3차 재시험" },
 ] as const;
 
 interface RoundStat {
@@ -51,7 +48,7 @@ async function fetchAttempts(
       .from("grammar_attempts")
       .select("question_id, round_no, is_correct, timed_out")
       .eq("grammar_set_id", setId)
-      .lte("round_no", 5)
+      .in("round_no", [1, 3])
       .not("answered_at", "is", null)
       .order("id", { ascending: true })
       .range(from, from + pageSize - 1)

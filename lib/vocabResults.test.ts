@@ -26,11 +26,15 @@ const attempt = (
 ): ResultAttempt => ({ profile_id, round_no, status, score, correct_count: 0, total_count: 6 });
 
 describe("compositeScore", () => {
-  it("1회 40% + 최종 60%를 반올림한다", () => {
-    expect(compositeScore(33.3, 66.7)).toBe(53);
+  it("1차·2차 시험 중 높은 점수를 반올림한다", () => {
+    expect(compositeScore(33.3, 66.7)).toBe(67);
+    expect(compositeScore(90, 70)).toBe(90);
   });
-  it("최종이 없으면 null", () => {
+  it("2차 시험이 없으면 null", () => {
     expect(compositeScore(80, null)).toBeNull();
+  });
+  it("1차 시험을 모두 맞히면 2차 시험 없이 1차 점수", () => {
+    expect(compositeScore(100, null, true)).toBe(100);
   });
 });
 
@@ -43,8 +47,15 @@ describe("buildStudentResults", () => {
     attempt("b", 1, null, "in_progress"),
   ]);
 
-  it("3회까지 끝낸 학생은 완료와 종합 점수", () => {
-    expect(rows[0]).toMatchObject({ status: "completed", firstScore: 33.3, finalScore: 66.7, totalScore: 53 });
+  it("2차 시험까지 끝낸 학생은 완료와 높은 점수", () => {
+    expect(rows[0]).toMatchObject({ status: "completed", firstScore: 33.3, finalScore: 66.7, totalScore: 67 });
+  });
+  it("1차 시험을 모두 맞힌 학생은 2차 시험 없이 완료", () => {
+    const [row] = buildStudentResults(
+      [student("a", "가")],
+      [{ ...attempt("a", 1, 100), correct_count: 6, total_count: 6 }],
+    );
+    expect(row).toMatchObject({ status: "completed", finalScore: null, totalScore: 100 });
   });
   it("시도만 있으면 진행 중, 없으면 미응시", () => {
     expect(rows[1].status).toBe("in_progress");
@@ -59,7 +70,7 @@ describe("buildStudentResults", () => {
     expect(lateRows.map((r) => r.late)).toEqual([true, false]);
   });
   it("요약", () => {
-    expect(summarizeResults(rows)).toEqual({ completed: 1, inProgress: 1, notStarted: 1, averageTotal: 53 });
+    expect(summarizeResults(rows)).toEqual({ completed: 1, inProgress: 1, notStarted: 1, averageTotal: 67 });
   });
 });
 

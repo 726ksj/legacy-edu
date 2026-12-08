@@ -6,6 +6,7 @@ import { requireCourseGradeManager } from "@/lib/teachers";
 import { currentWeek, weeksOf } from "@/lib/weeks";
 import {
   buildStudentResults,
+  compositeScore,
   type ResultAttempt,
   type ResultStudent,
 } from "@/lib/vocabResults";
@@ -61,9 +62,7 @@ const SET_TABLE = {
 
 const ROUND_COLUMNS = [
   { roundNo: 1, label: "1차 시험" },
-  { roundNo: 2, label: "1차 재시험" },
   { roundNo: 3, label: "2차 시험" },
-  { roundNo: 4, label: "2차 재시험" },
 ];
 
 function formatScore(score: number | null | undefined) {
@@ -259,7 +258,8 @@ export default async function Page({
             late: row.late,
           };
         }
-        // 어순/순서/문장 배열·어법 선택: 단어와 같은 회차 구조, 종합 = 1차 40% + 2차 60%.
+        // 어순/순서/문장 배열·어법 선택: 단어와 같은 회차 구조, 최종 = 1차·2차 시험 중 높은 점수.
+        // 1차 시험을 모두 맞히면(100점) 2차 시험 없이 끝난다.
         const round = (roundNo: number) =>
           roundScores.get(`${student.id}:${set.id}:${roundNo}`);
         const first = round(1)?.score ?? null;
@@ -271,8 +271,11 @@ export default async function Page({
             const score = round(roundNo)?.score;
             return score === null || score === undefined ? null : Number(score);
           }),
-          finalScore:
-            final === null ? null : Math.round(Number(first ?? 0) * 0.4 + Number(final) * 0.6),
+          finalScore: compositeScore(
+            first === null ? null : Number(first),
+            final === null ? null : Number(final),
+            first !== null && Number(first) >= 100,
+          ),
           late: [1, 3].some((roundNo) => round(roundNo)?.is_late === true),
         };
       });

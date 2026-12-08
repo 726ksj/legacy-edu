@@ -1,5 +1,6 @@
 // 강사용 단어 결과 화면의 집계 로직. DB 조회와 분리한 순수 함수라 테스트하기
-// 쉽고, 학생 앱의 점수 규칙(종합 = 1회 40% + 최종 60%)과 같은 값을 쓴다.
+// 쉽고, 학생 앱의 점수 규칙(최종 점수 = 1차·2차 시험 중 높은 점수)과 같은 값을 쓴다.
+// 1차 시험을 모두 맞히면 2차 시험 없이 끝난다.
 
 // 남은 오답이 이 개수 이상이면 "점검 필요"로 표시한다(화면설계서 기준).
 export const REVIEW_NEEDED_THRESHOLD = 20;
@@ -43,9 +44,22 @@ export interface StudentResultRow {
   late: boolean;
 }
 
-export function compositeScore(first: number | null, final: number | null): number | null {
-  if (final === null) return null;
-  return Math.round((first ?? 0) * 0.4 + final * 0.6);
+export function compositeScore(
+  first: number | null,
+  final: number | null,
+  firstPerfect = false,
+): number | null {
+  if (final === null && !firstPerfect) return null;
+  return Math.round(Math.max(first ?? 0, final ?? 0));
+}
+
+// 1차 시험을 마쳤고 모두 맞혔는지.
+export function isPerfectFirst(attempt: ResultAttempt | undefined): boolean {
+  return (
+    attempt?.status === "completed" &&
+    attempt.correct_count !== null &&
+    attempt.correct_count === attempt.total_count
+  );
 }
 
 // 선택한 단어장에 대한 학생별 결과. 응시 기록이 없는 학생도 "미응시"로 포함한다.
@@ -68,8 +82,10 @@ export function buildStudentResults(
     const first = rounds[1]?.status === "completed" ? (rounds[1]?.score ?? null) : null;
     const final = rounds[3]?.status === "completed" ? (rounds[3]?.score ?? null) : null;
 
+    const firstPerfect = isPerfectFirst(rounds[1]);
+
     let status: ResultStatus = "not_started";
-    if (final !== null) status = "completed";
+    if (final !== null || firstPerfect) status = "completed";
     else if (list.length > 0) status = "in_progress";
 
     return {
@@ -77,7 +93,7 @@ export function buildStudentResults(
       rounds,
       firstScore: first,
       finalScore: final,
-      totalScore: compositeScore(first, final),
+      totalScore: compositeScore(first, final, firstPerfect),
       status,
       late: list.some((attempt) => attempt.is_late === true),
     };
