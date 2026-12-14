@@ -6,7 +6,7 @@ import { languageError } from "./textChecks";
 export const EXAMPLE_MEANING_HEADER = "예시 문장 뜻";
 
 // 한 번에 올릴 수 있는 단어 수.
-export const MAX_VOCAB_ROWS = 2000;
+export const MAX_VOCAB_ROWS = 100;
 
 export const REQUIRED_VOCAB_HEADERS = ["단어", "뜻", "예시 문장", EXAMPLE_MEANING_HEADER] as const;
 
