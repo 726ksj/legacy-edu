@@ -3,12 +3,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { formatDate } from "@/lib/formatDateTime";
 import UploadGrammarSetForm from "./UploadGrammarSetForm";
 import { GrammarSetDeleteButton, GrammarSetHideButton } from "./GrammarSetActions";
+import { timerLabel } from "@/lib/testTimer";
 
 interface GrammarSetRow {
   id: string;
   title: string;
   week: number | null;
   is_hidden: boolean;
+  timer_seconds: number | null;
   created_at: string;
   grammar_questions: { count: number }[];
 }
@@ -34,7 +36,7 @@ export default async function GrammarSection({
   const supabase = createAdminClient();
   const { data: rows, error } = await supabase
     .from("grammar_sets")
-    .select("id, title, week, is_hidden, created_at, grammar_questions(count)")
+    .select("id, title, week, is_hidden, created_at, timer_seconds, grammar_questions(count)")
     .eq("course_id", courseId)
     .eq("week", week)
     .order("created_at", { ascending: false })
@@ -53,11 +55,12 @@ export default async function GrammarSection({
       )}
 
       <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">
             <tr>
               <th className="px-4 py-3">제목</th>
               <th className="w-20 px-4 py-3">문제 수</th>
+              <th className="w-32 px-4 py-3">타이머</th>
               <th className="w-28 px-4 py-3">등록일</th>
               <th className="w-20 px-2 py-3 text-center">문제 보기</th>
               <th className="w-20 px-2 py-3 text-center">숨김</th>
@@ -78,6 +81,9 @@ export default async function GrammarSection({
                   </p>
                 </td>
                 <td className="px-4 py-3 text-zinc-700">{set.grammar_questions[0]?.count ?? 0}개</td>
+                <td className="px-4 py-3 text-zinc-700">
+                  {timerLabel(set.timer_seconds)}
+                </td>
                 <td className="px-4 py-3 text-zinc-500">{formatDate(set.created_at)}</td>
                 <td className="px-2 py-3 text-center">
                   <Link
@@ -97,7 +103,7 @@ export default async function GrammarSection({
             ))}
             {sets.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-400">
+                <td colSpan={7} className="px-4 py-8 text-center text-zinc-400">
                   {error ? "목록을 불러오지 못했습니다." : "등록된 어법 선택 세트가 없습니다."}
                 </td>
               </tr>

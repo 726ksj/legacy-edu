@@ -8,7 +8,7 @@
 import { languageError } from "./textChecks";
 
 export const ORDER_HEADERS = ["첫 문장", "1번째", "2번째", "3번째"] as const;
-export const MAX_ORDER_QUESTIONS = 20;
+export const MAX_ORDER_QUESTIONS = 100;
 
 export interface OrderRowInput {
   row: number;

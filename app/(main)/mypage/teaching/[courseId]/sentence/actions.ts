@@ -18,6 +18,7 @@ import {
   type SentencePreviewRow,
   type SentenceRowInput,
 } from "@/lib/sentenceUpload";
+import { parseTimer, TIMER_ERROR } from "@/lib/testTimer";
 
 function revalidateSentencePages(courseId: string) {
   revalidatePath(`/mypage/teaching/${courseId}`, "layout");
@@ -118,6 +119,8 @@ export async function previewSentenceSet(
 }
 
 export interface RegisterSentenceSetInput {
+  // 시험 전체 제한 시간(초). 입력한 글자 그대로.
+  timer: string;
   title: string;
   week: number | null;
   questions: SentenceRowInput[];
@@ -154,11 +157,22 @@ export async function registerSentenceSet(
     };
   }
 
+  const timerSeconds = parseTimer(input.timer);
+  if (timerSeconds === null) {
+    return { error: TIMER_ERROR };
+  }
+
   const supabase = createAdminClient();
 
   const { data: sentenceSet, error: setError } = await supabase
     .from("sentence_sets")
-    .insert({ course_id: courseId, week, title, created_by: user.id })
+    .insert({
+      course_id: courseId,
+      week,
+      title,
+      created_by: user.id,
+      timer_seconds: timerSeconds,
+    })
     .select("id")
     .single();
   if (setError || !sentenceSet) {

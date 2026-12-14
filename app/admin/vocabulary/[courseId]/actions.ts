@@ -19,6 +19,7 @@ import {
   type VocabPreviewRow,
   type VocabRowInput,
 } from "@/lib/vocabUpload";
+import { parseTimer, TIMER_ERROR } from "@/lib/testTimer";
 
 async function assertVocabSetInCourse(
   supabase: ReturnType<typeof createAdminClient>,
@@ -125,6 +126,8 @@ export async function previewVocabSet(
 }
 
 export interface RegisterVocabSetInput {
+  // 시험 전체 제한 시간(초). 입력한 글자 그대로.
+  timer: string;
   title: string;
   description: string;
   week: number | null;
@@ -160,6 +163,11 @@ export async function registerVocabSet(
     return { error: "오류가 있는 행이 있어 등록할 수 없습니다. 표에서 오류를 고친 뒤 다시 등록해주세요." };
   }
 
+  const timerSeconds = parseTimer(input.timer);
+  if (timerSeconds === null) {
+    return { error: TIMER_ERROR };
+  }
+
   const supabase = createAdminClient();
 
   const { data: vocabSet, error: setError } = await supabase
@@ -169,6 +177,7 @@ export async function registerVocabSet(
       description: input.description.trim() || null,
       week,
       created_by: user.id,
+      timer_seconds: timerSeconds,
     })
     .select("id")
     .single();

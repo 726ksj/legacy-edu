@@ -17,6 +17,7 @@ import {
   type WritingPreviewRow,
   type WritingRowInput,
 } from "@/lib/writingUpload";
+import { parseTimer, TIMER_ERROR } from "@/lib/testTimer";
 
 function revalidateWritingPages(courseId: string) {
   revalidatePath(`/mypage/teaching/${courseId}`, "layout");
@@ -118,6 +119,8 @@ export async function previewWritingSet(
 }
 
 export interface RegisterWritingSetInput {
+  // 시험 전체 제한 시간(초). 입력한 글자 그대로.
+  timer: string;
   title: string;
   week: number | null;
   sentences: WritingRowInput[];
@@ -154,11 +157,22 @@ export async function registerWritingSet(
     };
   }
 
+  const timerSeconds = parseTimer(input.timer);
+  if (timerSeconds === null) {
+    return { error: TIMER_ERROR };
+  }
+
   const supabase = createAdminClient();
 
   const { data: writingSet, error: setError } = await supabase
     .from("writing_sets")
-    .insert({ course_id: courseId, week, title, created_by: user.id })
+    .insert({
+      course_id: courseId,
+      week,
+      title,
+      created_by: user.id,
+      timer_seconds: timerSeconds,
+    })
     .select("id")
     .single();
   if (setError || !writingSet) {

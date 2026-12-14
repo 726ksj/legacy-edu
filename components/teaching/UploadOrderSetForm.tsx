@@ -19,6 +19,9 @@ import EditablePreviewTable, {
   type PreviewColumn,
 } from "@/components/teaching/EditablePreviewTable";
 
+import TimerField from "@/components/teaching/TimerField";
+import { parseTimer } from "@/lib/testTimer";
+
 const initialState: OrderPreviewState = {};
 
 type Field = "intro" | "part1" | "part2" | "part3";
@@ -58,6 +61,7 @@ export default function UploadOrderSetForm({
   const [week, setWeek] = useState(defaultWeek ? String(defaultWeek) : "");
   const [title, setTitle] = useState("");
   const [fileName, setFileName] = useState("");
+  const [timer, setTimer] = useState("");
   // 파일을 다시 고르면 이전 미리보기는 더 이상 유효하지 않으니 숨긴다.
   const [hidePreview, setHidePreview] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
@@ -75,7 +79,12 @@ export default function UploadOrderSetForm({
   const annotated = useMemo(() => (rows ? annotateOrderRows(rows.map(toInput)) : []), [rows]);
   const errorCount = countOrderErrors(annotated);
   const canRegister =
-    rows !== null && rows.length > 0 && errorCount === 0 && Boolean(week) && Boolean(title.trim());
+    rows !== null &&
+    rows.length > 0 &&
+    errorCount === 0 &&
+    Boolean(week) &&
+    Boolean(title.trim()) &&
+    parseTimer(timer) !== null;
 
   const register = () => {
     if (!rows) return;
@@ -84,6 +93,7 @@ export default function UploadOrderSetForm({
       const result = await registerOrderSet(courseId, {
         title,
         week: week ? Number(week) : null,
+        timer,
         questions: rows.map(toInput),
       });
       if (result.error) {
@@ -143,37 +153,41 @@ export default function UploadOrderSetForm({
           </label>
         </div>
 
-        <div className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
-          <a
-            href="/api/order-template"
-            className="w-fit text-xs font-semibold text-brand-dark hover:underline"
-          >
-            엑셀 양식 다운로드
-          </a>
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="order-upload-file"
-              className="w-fit cursor-pointer rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700 hover:border-brand hover:text-brand-dark"
+        {/* 파일 선택과 시험 타이머를 같은 줄에 둔다. */}
+        <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
+          <div className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
+            <a
+              href="/api/order-template"
+              className="w-fit text-xs font-semibold text-brand-dark hover:underline"
             >
-              파일 선택
-            </label>
-            <span className="max-w-[16rem] truncate text-sm text-zinc-500">
-              {fileName || "선택된 파일 없음"}
-            </span>
+              엑셀 양식 다운로드
+            </a>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="order-upload-file"
+                className="w-fit cursor-pointer rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700 hover:border-brand hover:text-brand-dark"
+              >
+                파일 선택
+              </label>
+              <span className="max-w-[16rem] truncate text-sm text-zinc-500">
+                {fileName || "선택된 파일 없음"}
+              </span>
+            </div>
+            <input
+              id="order-upload-file"
+              name="file"
+              type="file"
+              accept=".xlsx"
+              required
+              onChange={(e) => {
+                setFileName(e.target.files?.[0]?.name ?? "");
+                setHidePreview(true);
+                setRegisteredCount(null);
+              }}
+              className="hidden"
+            />
           </div>
-          <input
-            id="order-upload-file"
-            name="file"
-            type="file"
-            accept=".xlsx"
-            required
-            onChange={(e) => {
-              setFileName(e.target.files?.[0]?.name ?? "");
-              setHidePreview(true);
-              setRegisteredCount(null);
-            }}
-            className="hidden"
-          />
+          <TimerField value={timer} onChange={setTimer} />
         </div>
 
         {state.error && !hidePreview && (
@@ -226,7 +240,7 @@ export default function UploadOrderSetForm({
             <p className="text-xs text-zinc-500">
               {rows.length === 0
                 ? "등록할 문제가 없습니다. 행을 추가하세요."
-                : "주차와 순서 배열 세트 제목을 입력하면 등록할 수 있습니다."}
+                : "주차와 순서 배열 세트 제목, 시험 타이머를 입력하면 등록할 수 있습니다."}
             </p>
           )}
           {registerError && <p className="text-sm font-medium text-red-500">{registerError}</p>}

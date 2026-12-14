@@ -20,6 +20,9 @@ import EditablePreviewTable, {
   type PreviewColumn,
 } from "@/components/teaching/EditablePreviewTable";
 
+import TimerField from "@/components/teaching/TimerField";
+import { parseTimer } from "@/lib/testTimer";
+
 const initialState: WritingPreviewState = {};
 
 type Field = "english" | "korean" | "chunksText";
@@ -67,6 +70,7 @@ export default function UploadWritingSetForm({
   const [week, setWeek] = useState(defaultWeek ? String(defaultWeek) : "");
   const [title, setTitle] = useState("");
   const [fileName, setFileName] = useState("");
+  const [timer, setTimer] = useState("");
   // 파일을 다시 고르면 이전 미리보기는 더 이상 유효하지 않으니 숨긴다.
   const [hidePreview, setHidePreview] = useState(false);
   const [registerError, setRegisterError] = useState<string | null>(null);
@@ -84,7 +88,12 @@ export default function UploadWritingSetForm({
   const annotated = useMemo(() => (rows ? annotateWritingRows(rows.map(toInput)) : []), [rows]);
   const errorCount = countWritingErrors(annotated);
   const canRegister =
-    rows !== null && rows.length > 0 && errorCount === 0 && Boolean(week) && Boolean(title.trim());
+    rows !== null &&
+    rows.length > 0 &&
+    errorCount === 0 &&
+    Boolean(week) &&
+    Boolean(title.trim()) &&
+    parseTimer(timer) !== null;
 
   const register = () => {
     if (!rows) return;
@@ -93,6 +102,7 @@ export default function UploadWritingSetForm({
       const result = await registerWritingSet(courseId, {
         title,
         week: week ? Number(week) : null,
+        timer,
         sentences: rows.map(toInput),
       });
       if (result.error) {
@@ -152,37 +162,41 @@ export default function UploadWritingSetForm({
           </label>
         </div>
 
-        <div className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
-          <a
-            href="/api/writing-template"
-            className="w-fit text-xs font-semibold text-brand-dark hover:underline"
-          >
-            엑셀 양식 다운로드
-          </a>
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="writing-upload-file"
-              className="w-fit cursor-pointer rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700 hover:border-brand hover:text-brand-dark"
+        {/* 파일 선택과 시험 타이머를 같은 줄에 둔다. */}
+        <div className="flex flex-wrap items-end gap-x-10 gap-y-3">
+          <div className="flex flex-col gap-1.5 text-sm font-medium text-zinc-700">
+            <a
+              href="/api/writing-template"
+              className="w-fit text-xs font-semibold text-brand-dark hover:underline"
             >
-              파일 선택
-            </label>
-            <span className="max-w-[16rem] truncate text-sm text-zinc-500">
-              {fileName || "선택된 파일 없음"}
-            </span>
+              엑셀 양식 다운로드
+            </a>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="writing-upload-file"
+                className="w-fit cursor-pointer rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm font-semibold text-zinc-700 hover:border-brand hover:text-brand-dark"
+              >
+                파일 선택
+              </label>
+              <span className="max-w-[16rem] truncate text-sm text-zinc-500">
+                {fileName || "선택된 파일 없음"}
+              </span>
+            </div>
+            <input
+              id="writing-upload-file"
+              name="file"
+              type="file"
+              accept=".xlsx"
+              required
+              onChange={(e) => {
+                setFileName(e.target.files?.[0]?.name ?? "");
+                setHidePreview(true);
+                setRegisteredCount(null);
+              }}
+              className="hidden"
+            />
           </div>
-          <input
-            id="writing-upload-file"
-            name="file"
-            type="file"
-            accept=".xlsx"
-            required
-            onChange={(e) => {
-              setFileName(e.target.files?.[0]?.name ?? "");
-              setHidePreview(true);
-              setRegisteredCount(null);
-            }}
-            className="hidden"
-          />
+          <TimerField value={timer} onChange={setTimer} />
         </div>
 
         {state.error && !hidePreview && (
@@ -235,7 +249,7 @@ export default function UploadWritingSetForm({
             <p className="text-xs text-zinc-500">
               {rows.length === 0
                 ? "등록할 문장이 없습니다. 행을 추가하세요."
-                : "주차와 어순 배열 세트 제목을 입력하면 등록할 수 있습니다."}
+                : "주차와 어순 배열 세트 제목, 시험 타이머를 입력하면 등록할 수 있습니다."}
             </p>
           )}
           {registerError && <p className="text-sm font-medium text-red-500">{registerError}</p>}

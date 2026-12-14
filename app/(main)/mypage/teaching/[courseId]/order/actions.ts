@@ -16,6 +16,7 @@ import {
   type OrderPreviewRow,
   type OrderRowInput,
 } from "@/lib/orderUpload";
+import { parseTimer, TIMER_ERROR } from "@/lib/testTimer";
 
 function revalidateOrderPages(courseId: string) {
   revalidatePath(`/mypage/teaching/${courseId}`, "layout");
@@ -118,6 +119,8 @@ export async function previewOrderSet(
 }
 
 export interface RegisterOrderSetInput {
+  // 시험 전체 제한 시간(초). 입력한 글자 그대로.
+  timer: string;
   title: string;
   week: number | null;
   questions: OrderRowInput[];
@@ -154,11 +157,22 @@ export async function registerOrderSet(
     };
   }
 
+  const timerSeconds = parseTimer(input.timer);
+  if (timerSeconds === null) {
+    return { error: TIMER_ERROR };
+  }
+
   const supabase = createAdminClient();
 
   const { data: orderSet, error: setError } = await supabase
     .from("order_sets")
-    .insert({ course_id: courseId, week, title, created_by: user.id })
+    .insert({
+      course_id: courseId,
+      week,
+      title,
+      created_by: user.id,
+      timer_seconds: timerSeconds,
+    })
     .select("id")
     .single();
   if (setError || !orderSet) {

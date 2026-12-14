@@ -6,6 +6,7 @@ import { deleteVocabSet } from "@/app/admin/vocabulary/[courseId]/actions";
 import Link from "next/link";
 import VocabSetWeekSelect from "./VocabSetWeekSelect";
 import VocabSetHideButton from "./VocabSetHideButton";
+import { timerLabel } from "@/lib/testTimer";
 
 interface VocabSetAssignmentRow {
   vocab_sets: {
@@ -15,6 +16,7 @@ interface VocabSetAssignmentRow {
     created_at: string;
     week: number | null;
     is_hidden: boolean;
+    timer_seconds: number | null;
   } | null;
 }
 
@@ -32,7 +34,7 @@ export default async function VocabSection({
 
   const { data: assignmentRows, error: assignmentError } = await supabase
     .from("vocab_assignments")
-    .select("vocab_sets(id, title, description, created_at, week, is_hidden)")
+    .select("vocab_sets(id, title, description, created_at, week, is_hidden, timer_seconds)")
     .eq("course_id", courseId)
     .order("assigned_at", { ascending: false })
     .returns<VocabSetAssignmentRow[]>();
@@ -77,11 +79,12 @@ export default async function VocabSection({
       )}
 
       <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
-        <table className="w-full min-w-[640px] text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="bg-zinc-50 text-xs font-semibold text-zinc-500">
             <tr>
               <th className="px-4 py-3">제목</th>
               <th className="w-20 px-4 py-3">단어 수</th>
+              <th className="w-32 px-4 py-3">타이머</th>
               <th className="w-28 px-4 py-3">등록일</th>
               {week === null && <th className="w-28 px-4 py-3">주차</th>}
               <th className="w-20 px-2 py-3 text-center">단어 보기</th>
@@ -109,6 +112,9 @@ export default async function VocabSection({
                 </td>
                 <td className="px-4 py-3 text-zinc-700">
                   {wordCountBySet.get(set.id) ?? 0}개
+                </td>
+                <td className="px-4 py-3 text-zinc-700">
+                  {timerLabel(set.timer_seconds)}
                 </td>
                 <td className="px-4 py-3 text-zinc-500">
                   {formatDate(set.created_at)}
@@ -147,7 +153,7 @@ export default async function VocabSection({
             {vocabSets.length === 0 && (
               <tr>
                 <td
-                  colSpan={week === null ? 7 : 6}
+                  colSpan={week === null ? 8 : 7}
                   className="px-4 py-8 text-center text-zinc-400"
                 >
                   {loadError ? "목록을 불러오지 못했습니다." : "등록된 단어장이 없습니다."}

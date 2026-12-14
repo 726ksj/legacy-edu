@@ -10,7 +10,7 @@ import { languageError } from "./textChecks";
 
 export const GRAMMAR_HEADERS = ["영어 문장", "정답", "다른 보기", "해설"] as const;
 export const REQUIRED_GRAMMAR_HEADERS = ["영어 문장", "정답", "다른 보기"] as const;
-export const MAX_GRAMMAR_QUESTIONS = 30;
+export const MAX_GRAMMAR_QUESTIONS = 100;
 
 export interface GrammarRowInput {
   row: number;

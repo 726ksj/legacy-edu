@@ -12,7 +12,7 @@ export const normalizeWritingHeader = (header: string): string => {
   return LEGACY_HEADER_ALIASES[trimmed] ?? trimmed;
 };
 export const OPTIONAL_WRITING_HEADERS = ["배열 단위"] as const;
-export const MAX_WRITING_SENTENCES = 20;
+export const MAX_WRITING_SENTENCES = 100;
 export const MIN_WRITING_CHUNKS = 2;
 
 // 배열 단위 칸에서 항목을 구분하는 문자.

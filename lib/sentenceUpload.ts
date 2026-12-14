@@ -7,7 +7,7 @@
 
 import { languageError } from "./textChecks";
 
-export const MAX_SENTENCE_QUESTIONS = 20;
+export const MAX_SENTENCE_QUESTIONS = 100;
 export const MIN_SENTENCES = 3;
 export const MAX_SENTENCES = 10;
 
