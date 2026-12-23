@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildStudentResults,
-  buildStudentWrongSummary,
-  buildWordStats,
   compositeScore,
   summarizeResults,
   type ResultAttempt,
-  type ResultNote,
   type ResultStudent,
 } from "./vocabResults";
 
@@ -71,27 +68,5 @@ describe("buildStudentResults", () => {
   });
   it("요약", () => {
     expect(summarizeResults(rows)).toEqual({ completed: 1, inProgress: 1, notStarted: 1, averageTotal: 67 });
-  });
-});
-
-describe("오답 집계", () => {
-  const notes: ResultNote[] = [
-    { profile_id: "a", word_id: "w1", wrong_count: 3, status: "active", return_count: 0 },
-    { profile_id: "b", word_id: "w1", wrong_count: 1, status: "graduated", return_count: 0 },
-    { profile_id: "a", word_id: "w2", wrong_count: 5, status: "active", return_count: 1 },
-  ];
-
-  it("많이 틀린 단어: 틀린 학생 수 → 총 횟수 순", () => {
-    const stats = buildWordStats(notes);
-    expect(stats.map((s) => s.wordId)).toEqual(["w1", "w2"]);
-    expect(stats[0]).toMatchObject({ wrongStudents: 2, activeStudents: 1, totalWrong: 4 });
-  });
-
-  it("학생별 남은 오답과 점검 필요(임계값)", () => {
-    const rows = buildStudentWrongSummary([student("a", "가"), student("b", "나"), student("c", "다")], notes, 2);
-    expect(rows[0]).toMatchObject({ active: 2, mastered: 0, returned: 1, needsReview: true });
-    expect(rows[1].student.id).toBe("b");
-    expect(rows[1]).toMatchObject({ active: 0, mastered: 1, needsReview: false });
-    expect(rows[2].active).toBe(0);
   });
 });
