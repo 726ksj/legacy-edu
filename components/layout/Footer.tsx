@@ -53,6 +53,9 @@ export default async function Footer() {
               <Link href="/refund-policy" className="text-zinc-500 hover:text-brand-dark">
                 환불/교환 안내
               </Link>
+              <Link href="/privacy" className="text-zinc-500 hover:text-brand-dark">
+                개인정보 처리방침
+              </Link>
               <Link href="/signup" className="text-zinc-500 hover:text-brand-dark">
                 회원가입
               </Link>
